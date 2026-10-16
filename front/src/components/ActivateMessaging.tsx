@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import type { ReactNode } from "react";
 import { bytesToHex, zeroHash } from "viem";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { dmContract } from "@/config/dmContract";
@@ -11,7 +12,13 @@ import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 const PANEL_CLASSES =
   "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
 
-export function ActivateMessaging({ publicKey }: { publicKey: Uint8Array }) {
+export function ActivateMessaging({
+  publicKey,
+  children,
+}: {
+  publicKey: Uint8Array;
+  children: ReactNode;
+}) {
   const queryClient = useQueryClient();
   const published = useMyPubKey();
   const { mutate, data: hash, isPending, error } = useWriteContract();
@@ -76,5 +83,5 @@ export function ActivateMessaging({ publicKey }: { publicKey: Uint8Array }) {
     );
   }
 
-  return <p className={PANEL_CLASSES}>Messagerie active.</p>;
+  return children;
 }

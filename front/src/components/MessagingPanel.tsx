@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useAccount, useReadContract } from "wagmi";
 import { zeroAddress } from "viem";
 import { ActivateMessaging } from "@/components/ActivateMessaging";
+import { Inbox } from "@/components/Inbox";
 import { tweetchainContract } from "@/config/contract";
 import { useMessagingKeys } from "@/hooks/useMessagingKeys";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
@@ -74,5 +75,9 @@ export function MessagingPanel() {
     );
   }
 
-  return <ActivateMessaging publicKey={keys.publicKey} />;
+  return (
+    <ActivateMessaging publicKey={keys.publicKey}>
+      <Inbox />
+    </ActivateMessaging>
+  );
 }
