@@ -7,6 +7,8 @@ import { dmContract } from "@/config/dmContract";
 import { useMessagingKeys } from "@/hooks/useMessagingKeys";
 import { fetchConversations } from "@/lib/fetchConversations";
 
+const REFRESH_INTERVAL_MS = 15000;
+
 export function useConversations() {
   const { address } = useAccount();
   const { keys } = useMessagingKeys();
@@ -15,6 +17,7 @@ export function useConversations() {
   return useQuery({
     queryKey: ["conversations", address],
     enabled: publicClient !== undefined && address !== undefined && keys !== null,
+    refetchInterval: REFRESH_INTERVAL_MS,
     queryFn: () => {
       return fetchConversations(
         publicClient as PublicClient,
