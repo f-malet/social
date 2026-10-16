@@ -16,6 +16,10 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   PostTooLong: "Le post est trop long.",
   PostNotFound: "Ce post n'existe pas.",
   AlreadyVoted: "Tu as déjà voté sur ce post.",
+  EmptyPubKey: "La clé publique ne peut pas être vide.",
+  MissingPubKey: "Ce compte n'a pas encore activé la messagerie.",
+  EmptyMessage: "Le message ne peut pas être vide.",
+  MessageTooLong: "Le message est trop long.",
 };
 
 export function getContractErrorMessage(error: Error): string {
