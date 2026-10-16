@@ -118,3 +118,26 @@ Points à trancher :
 - Le gain justifie-t-il la complexité, tant que le fil se limite à 10 posts ?
 - Sur Sepolia, comment gérer les reorgs : ne considérer comme définitif que ce qui est au-delà du bloc `finalized` ?
 - Cette approche est-elle complémentaire d'une fonction `getPosts(ids)` côté contrat, ou d'un indexeur si un backend apparaît avec le relais EIP-712 ?
+
+---
+
+## Piste — Messages privés en temps réel par écoute d'événements
+
+> Rien n'est implémenté. Aujourd'hui, `useConversations` recharge tout l'historique toutes les 15 secondes (`refetchInterval`) : deux `getLogs` `Message` depuis `dmDeployBlock`, `pubKeys` et `authors` pour chaque interlocuteur, puis le déchiffrement de tous les messages.
+
+**Idée :** écouter les nouveaux événements au lieu de tout relire à intervalle fixe.
+
+`useWatchContractEvent` (wagmi) sur `Message` filtré par `args: { to: moi }`. À chaque événement reçu, on invalide la requête `["conversations", moi]`. Un `refetchInterval` long (environ 60 s) reste en filet de sécurité.
+
+| | Polling (actuel) | Écoute d'événements |
+|---|---|---|
+| Délai d'affichage | 0 à 15 s | Environ 4 s en HTTP, instantané en WebSocket |
+| Coût par intervalle | Tout l'historique, relu et déchiffré | Une requête légère, et l'historique n'est rechargé qu'en cas de nouveau message |
+| Code | Une ligne | Un hook en plus, à brancher dans le layout `/messages` |
+
+En HTTP, wagmi interroge le nœud (`eth_getFilterChanges` ou `getLogs` sur les derniers blocs). Avec un transport `webSocket`, c'est le nœud qui pousse les événements : il suffit de changer le transport, le hook ne bouge pas.
+
+Points à trancher :
+- À combiner avec le chargement incrémental (étape 8 de la spec, cache IndexedDB) pour ne déchiffrer que les nouveaux messages au lieu de tout recharger.
+- RPC WebSocket sur la chaîne cible : disponible et gratuit ?
+- Les filtres `eth_newFilter` expirent sur certains RPC publics : vérifier le comportement de wagmi en cas d'expiration.
