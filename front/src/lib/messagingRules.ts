@@ -1,0 +1,4 @@
+export const MAX_MESSAGE_BYTES = 4096;
+export const NONCE_BYTES = 24;
+export const MAC_BYTES = 16;
+export const MAX_MESSAGE_TEXT_BYTES = MAX_MESSAGE_BYTES - NONCE_BYTES - MAC_BYTES;
