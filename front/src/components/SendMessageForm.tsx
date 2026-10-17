@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { isAddress } from "viem";
@@ -8,13 +9,38 @@ import type { PublicClient } from "viem";
 import { usePublicClient, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { dmContract } from "@/config/dmContract";
 import { useMessagingKeys } from "@/hooks/useMessagingKeys";
+import { useRecipientStatus } from "@/hooks/useRecipientStatus";
+import type { RecipientStatus } from "@/hooks/useRecipientStatus";
 import { buildMessagePayload } from "@/lib/buildMessagePayload";
 import { getByteLength } from "@/lib/getByteLength";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { MAX_MESSAGE_TEXT_BYTES } from "@/lib/messagingRules";
 
+function RecipientHint({ status }: { status: RecipientStatus }) {
+  switch (status.kind) {
+    case "loading":
+      return <p className="text-sm text-zinc-500">Recherche du destinataire…</p>;
+    case "error":
+      return <p className="text-sm text-red-600">Impossible de vérifier ce destinataire.</p>;
+    case "unknown":
+      return <p className="text-sm text-red-600">Aucun compte Tweetchain à cette adresse.</p>;
+    case "inactive":
+      return (
+        <p className="text-sm text-amber-600">
+          ⚠️ @{status.pseudo} n&apos;a pas encore activé sa messagerie.
+        </p>
+      );
+    case "ready":
+      return (
+        <p className="text-sm text-emerald-600">✓ @{status.pseudo} — messagerie activée</p>
+      );
+  }
+}
+
+// The recipient can be prefilled with /messages?to=0x… (link from a post).
 export function SendMessageForm() {
-  const [recipient, setRecipient] = useState("");
+  const searchParams = useSearchParams();
+  const [recipient, setRecipient] = useState(() => searchParams.get("to")?.trim() ?? "");
   const [text, setText] = useState("");
   const [isEncrypting, setIsEncrypting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -30,14 +56,18 @@ export function SendMessageForm() {
     }
   }, [receipt.isSuccess, queryClient]);
 
+  const recipientAddress = isAddress(recipient) ? recipient : null;
+  const recipientStatus = useRecipientStatus(recipientAddress);
   const byteLength = getByteLength(text);
   const isValid =
-    isAddress(recipient) && text.trim().length > 0 && byteLength <= MAX_MESSAGE_TEXT_BYTES;
+    recipientStatus.kind === "ready" &&
+    text.trim().length > 0 &&
+    byteLength <= MAX_MESSAGE_TEXT_BYTES;
   const isBusy = isEncrypting || isPending || receipt.isLoading;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isValid || !keys || !publicClient || !isAddress(recipient)) {
+    if (!isValid || !keys || !publicClient || !recipientAddress) {
       return;
     }
     setFormError(null);
@@ -45,7 +75,7 @@ export function SendMessageForm() {
     try {
       const payload = await buildMessagePayload(
         publicClient as PublicClient,
-        recipient,
+        recipientAddress,
         text,
         keys.privateKey,
       );
@@ -57,7 +87,7 @@ export function SendMessageForm() {
         {
           ...dmContract,
           functionName: "send",
-          args: [recipient, payload],
+          args: [recipientAddress, payload],
         },
         { onSuccess: () => setText("") },
       );
@@ -83,6 +113,11 @@ export function SendMessageForm() {
         placeholder="0x…"
         className="rounded-lg border border-zinc-300 bg-transparent px-3 py-2 font-mono text-sm dark:border-zinc-700"
       />
+      {recipientAddress ? (
+        <RecipientHint status={recipientStatus} />
+      ) : recipient.length > 0 ? (
+        <p className="text-sm text-red-600">Adresse invalide.</p>
+      ) : null}
       <label htmlFor="message" className="sr-only">
         Ton message
       </label>
