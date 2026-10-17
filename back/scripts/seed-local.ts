@@ -1,14 +1,14 @@
 import { network } from "hardhat";
 
-const address = process.env.TWEETCHAIN_ADDRESS;
+const address = process.env.SOCIAL_ADDRESS;
 
 if (!address) {
-  throw new Error("TWEETCHAIN_ADDRESS is not defined");
+  throw new Error("SOCIAL_ADDRESS is not defined");
 }
 
 const { ethers } = await network.create({ network: "localhost" });
 
-const tweetchain = await ethers.getContractAt("Tweetchain", address);
+const social = await ethers.getContractAt("Social", address);
 const [, alice, bob, carol] = await ethers.getSigners();
 
 const authors = [
@@ -18,7 +18,7 @@ const authors = [
 ];
 
 for (const { signer, pseudo } of authors) {
-  await (await tweetchain.connect(signer).register(pseudo)).wait();
+  await (await social.connect(signer).register(pseudo)).wait();
 }
 
 const posts = [
@@ -37,12 +37,12 @@ const posts = [
 ];
 
 for (const { signer, content } of posts) {
-  await (await tweetchain.connect(signer).createPost(content)).wait();
+  await (await social.connect(signer).createPost(content)).wait();
 }
 
-await (await tweetchain.connect(bob).likePost(0)).wait();
-await (await tweetchain.connect(carol).likePost(0)).wait();
-await (await tweetchain.connect(alice).dislikePost(1)).wait();
-await (await tweetchain.connect(carol).hidePost(8)).wait();
+await (await social.connect(bob).likePost(0)).wait();
+await (await social.connect(carol).likePost(0)).wait();
+await (await social.connect(alice).dislikePost(1)).wait();
+await (await social.connect(carol).hidePost(8)).wait();
 
 console.log(`Seeded ${authors.length} authors and ${posts.length} posts`);

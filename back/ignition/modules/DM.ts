@@ -1,9 +1,9 @@
 import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
-import TweetchainModule from "./Tweetchain.js";
+import SocialModule from "./Social.js";
 
 export default buildModule("DMModule", (m) => {
-  const { tweetchain } = m.useModule(TweetchainModule);
-  const dm = m.contract("DM", [tweetchain]);
+  const { social } = m.useModule(SocialModule);
+  const dm = m.contract("DM", [social]);
 
-  return { dm, tweetchain };
+  return { dm, social };
 });

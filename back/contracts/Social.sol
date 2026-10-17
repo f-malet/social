@@ -41,7 +41,7 @@ struct Author {
   uint nbPosts;
 }
 
-contract Tweetchain is Ownable {
+contract Social is Ownable {
   Post[] posts;
   mapping(address => Author) public authors;
   mapping(address => bool) public isAdmin;

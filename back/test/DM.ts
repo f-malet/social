@@ -10,15 +10,15 @@ const CIPHERTEXT = ethers.hexlify(ethers.randomBytes(64));
 
 async function deployFixture() {
   const [owner, alice, bob, carol] = await ethers.getSigners();
-  const tweetchain = await ethers.deployContract("Tweetchain");
-  const dm = await ethers.deployContract("DM", [await tweetchain.getAddress()]);
-  return { tweetchain, dm, owner, alice, bob, carol };
+  const social = await ethers.deployContract("Social");
+  const dm = await ethers.deployContract("DM", [await social.getAddress()]);
+  return { social, dm, owner, alice, bob, carol };
 }
 
 async function authorsFixture() {
   const context = await deployFixture();
-  await context.tweetchain.connect(context.alice).register("alice");
-  await context.tweetchain.connect(context.bob).register("bob");
+  await context.social.connect(context.alice).register("alice");
+  await context.social.connect(context.bob).register("bob");
   return context;
 }
 
@@ -31,10 +31,10 @@ async function keysFixture() {
 
 describe("DM", function () {
   describe("deployment", function () {
-    it("Should store the Tweetchain address", async function () {
-      const { tweetchain, dm } = await networkHelpers.loadFixture(deployFixture);
+    it("Should store the Social address", async function () {
+      const { social, dm } = await networkHelpers.loadFixture(deployFixture);
 
-      expect(await dm.tweetchain()).to.equal(await tweetchain.getAddress());
+      expect(await dm.social()).to.equal(await social.getAddress());
     });
 
     it("Should start with no public key", async function () {
@@ -46,7 +46,7 @@ describe("DM", function () {
 
   describe("setPubKey", function () {
     describe("validations", function () {
-      it("Should revert if the caller is not registered on Tweetchain", async function () {
+      it("Should revert if the caller is not registered on Social", async function () {
         const { dm, carol } = await networkHelpers.loadFixture(authorsFixture);
 
         await expect(dm.connect(carol).setPubKey(ALICE_KEY))

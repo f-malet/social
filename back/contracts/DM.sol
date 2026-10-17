@@ -12,23 +12,23 @@ uint constant MAX_MESSAGE_BYTES = 4096;
 event PubKeySet(address indexed user, bytes32 pubKey);
 event Message(address indexed from, address indexed to, bytes data, uint timestamp);
 
-interface ITweetchain {
+interface ISocial {
   function authors(address user) external view returns (string memory pseudo, bool exists, uint nbPosts);
 }
 
 // Encrypted private messages: data is encrypted client-side (libsodium crypto_box),
 // this contract only stores the X25519 public keys and emits the ciphertexts.
 contract DM {
-  ITweetchain public immutable tweetchain;
+  ISocial public immutable social;
 
   mapping(address => bytes32) public pubKeys;
 
-  constructor(address tweetchainAddress) {
-    tweetchain = ITweetchain(tweetchainAddress);
+  constructor(address socialAddress) {
+    social = ISocial(socialAddress);
   }
 
   function setPubKey(bytes32 key) external {
-    (, bool exists, ) = tweetchain.authors(msg.sender);
+    (, bool exists, ) = social.authors(msg.sender);
     if (!exists) {
       revert NotRegistered(msg.sender);
     }
