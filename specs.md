@@ -18,7 +18,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
 - Deux contrats : `contracts/Tweetchain.sol` (profils, posts, votes, modération) et `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)).
-- Tests d'intégration TypeScript dans `test/Tweetchain.ts` (71 tests) et `test/DM.ts` (19 tests), fixtures `loadFixture`.
+- Tests d'intégration TypeScript dans `test/Tweetchain.ts` (70 tests) et `test/DM.ts` (15 tests), fixtures `loadFixture`.
 - Déploiement Ignition : `ignition/modules/DM.ts` déploie Tweetchain puis DM (il réutilise `TweetchainModule`) ; `ignition/modules/Tweetchain.ts` ne déploie que Tweetchain.
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
@@ -38,6 +38,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 | `posts` | Tableau de `Post` ; l'id d'un post est son index |
 | `authors` | `address → Author` (public) |
 | `isAdmin` | `address → bool` (public) |
+| `pseudoOwners` | `hash du pseudo normalisé → address` (privé) : propriétaire de chaque pseudo, `address(0)` si libre |
 
 Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `PostCreated`.
 
@@ -55,6 +56,7 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 | `revokeAdmin(user)` | Owner | Retire le rôle admin |
 | `getPostsCount()` | Lecture | Nombre total de posts |
 | `getPost(id)` | Lecture | Données d'un post |
+| `getAuthorByPseudo(pseudo)` | Lecture | Adresse qui possède ce pseudo (insensible à la casse), `address(0)` si libre ; revert si le pseudo est mal formé |
 
 ### Règles de gestion
 
@@ -64,6 +66,7 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 - Insensible à la casse : l'unicité repose sur le hash du pseudo normalisé en minuscules.
 - Une seule inscription par adresse.
 - `changePseudo` libère l'ancien pseudo et accepte un changement de casse seul.
+- Chaque pseudo pris enregistre l'adresse de son propriétaire (`pseudoOwners`) : c'est ce qui permet `getAuthorByPseudo`. Le slot de stockage est le même qu'avec un simple booléen, donc pas de gas en plus à l'inscription. Après un changement de pseudo, l'ancien ne mène plus à personne et peut être repris.
 
 **Posts**
 - Non vide, 640 octets maximum côté contrat (la limite de 160 caractères est imposée par le front).
@@ -167,7 +170,7 @@ Variables d'environnement requises :
 - Affiche les 10 derniers posts, du plus récent au plus ancien.
 - Rafraîchissement automatique toutes les 15 secondes.
 - Lecture : `getPostsCount` puis `getPost(id)` pour chaque id, texte et date lus dans les événements `PostCreated`, pseudo lu via `authors(address)`.
-- Chaque post affiche le pseudo, l'adresse raccourcie, l'id, la date (locale `fr-FR`), le texte et les compteurs 👍 / 👎.
+- Chaque post affiche le pseudo (lien vers le profil), l'adresse raccourcie, l'id, la date (locale `fr-FR`), le texte et les compteurs 👍 / 👎.
 - Un post masqué affiche « Ce post a été masqué. » à la place du texte.
 - États gérés : chargement, erreur de lecture (nœud local arrêté ?), fil vide.
 
@@ -178,9 +181,15 @@ Variables d'environnement requises :
 - Après confirmation de la transaction, le fil et les votes sont rechargés.
 - Un post masqué affiche les compteurs sans boutons.
 
+**Profil**
+- Page `/u/<pseudo>`, insensible à la casse : le pseudo de l'URL est résolu avec `getAuthorByPseudo`. Pseudo mal formé ou libre : « Profil introuvable ».
+- En-tête : pseudo (avec sa casse réelle, lu via `authors`), adresse raccourcie, nombre de posts, et bouton « Envoyer un message » (`/messages?to=…`) sauf sur son propre profil.
+- Les 10 derniers posts de l'auteur, du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` (indexé), puis `getPost(id)` pour les votes et le masquage. Mêmes cartes que le fil (votes, lien ✉️), rafraîchissement toutes les 15 secondes.
+- Lien « Mon profil » dans le header, visible quand le compte connecté est inscrit.
+
 ### Messagerie privée
 
-Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la blockchain ne voit que du texte chiffré. Page `/messages`, lien « Messages » dans le header.
+Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la blockchain ne voit que du texte chiffré. Page `/messages`, lien « Messages » dans le header. Dans une conversation, le pseudo de l'interlocuteur mène à son profil.
 
 **Chiffrement**
 - Algorithme : `crypto_box` de libsodium = échange de clés X25519 + chiffrement authentifié XSalsa20-Poly1305.
