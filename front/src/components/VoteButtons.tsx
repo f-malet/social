@@ -38,6 +38,7 @@ export function VoteButtons({ post }: { post: FeedPost }) {
   useEffect(() => {
     if (receipt.isSuccess) {
       queryClient.invalidateQueries({ queryKey: ["feed"] });
+      queryClient.invalidateQueries({ queryKey: ["author-posts"] });
       queryClient.invalidateQueries({ queryKey: ["my-votes"] });
     }
   }, [receipt.isSuccess, queryClient]);
