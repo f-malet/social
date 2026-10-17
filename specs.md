@@ -187,7 +187,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 - **Clés dérivées du wallet** : l'utilisateur signe un texte fixe (`KEY_DERIVATION_MESSAGE` dans `src/lib/messagingRules.ts`). `seed = crypto_generichash(32, signature)` puis `crypto_box_seed_keypair(seed)` donne la paire de clés. Même wallet + même texte = même signature = mêmes clés, sur n'importe quel navigateur : il n'y a rien à sauvegarder.
 - Le texte signé ne doit **jamais** changer : un autre texte donnerait d'autres clés et rendrait tout l'historique illisible.
 - La signature est gratuite (pas de transaction). Seule la clé **publique** part on-chain, via `setPubKey`.
-- **Envoi** (`src/lib/encryptMessage.ts`) : nonce aléatoire de 24 octets, `crypto_box_easy(texte, nonce, cléPubliqueDestinataire, maCléPrivée)`. Payload on-chain = `nonce (24 o) ‖ texte chiffré + MAC (16 o)`, soit 40 octets de surcoût : le texte est limité à 4096 − 40 = 4056 octets.
+- **Envoi** (`src/lib/encryptMessage.ts`) : nonce aléatoire de 24 octets, `crypto_box_easy(texte, nonce, cléPubliqueDestinataire, maCléPrivée)`. Payload on-chain = `nonce (24 o) ‖ texte chiffré + MAC (16 o)`, soit 40 octets de surcoût : le texte chiffré tient au plus dans 4096 − 40 = 4056 octets.
 - **Lecture** (`src/lib/decryptMessage.ts`) : `crypto_box_open_easy` avec la clé publique de l'interlocuteur et sa propre clé privée. Le même secret partagé (ECDH) est recalculé des deux côtés, ce qui permet aussi à l'expéditeur de relire ses propres messages. Un payload invalide ou chiffré pour quelqu'un d'autre s'affiche « Message illisible ».
 - Pas de forward secrecy : une clé privée qui fuite expose tout l'historique de ce compte.
 
@@ -203,7 +203,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 
 **Pages**
 - `/messages` : bloc « Nouveau message » (saisie d'une adresse, puis « Écrire » ouvre la conversation) et liste des conversations, de la plus récente à la plus ancienne. Chaque ligne affiche `@pseudo`, l'adresse raccourcie, la date et l'aperçu du dernier message (préfixé « Toi : » si on l'a envoyé).
-- `/messages?to=0x…` : une seule conversation, avec lien « ← Conversations », en-tête `@pseudo` + adresse, fil des messages (les miens à droite), puis formulaire d'envoi avec compteur d'octets.
+- `/messages?to=0x…` : une seule conversation, avec lien « ← Conversations », en-tête `@pseudo` + adresse, fil des messages (les miens à droite), puis formulaire d'envoi avec compteur de caractères : 1024 caractères maximum (`MAX_MESSAGE_TEXT_LENGTH`). La limite de 4056 octets reste vérifiée, elle ne bloque qu'un texte presque entièrement fait d'emojis.
 - Dans le fil d'actualité, un lien ✉️ sur chaque post (sauf les siens, et seulement si connecté) ouvre `/messages?to=<auteur>`.
 - Sous le destinataire, son état est affiché : messagerie activée, pas encore activée, aucun compte Tweetchain, ou adresse invalide. L'envoi n'est possible que si le destinataire a publié une clé.
 

@@ -11,7 +11,7 @@ import { useRecipientStatus } from "@/hooks/useRecipientStatus";
 import { buildMessagePayload } from "@/lib/buildMessagePayload";
 import { getByteLength } from "@/lib/getByteLength";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
-import { MAX_MESSAGE_TEXT_BYTES } from "@/lib/messagingRules";
+import { MAX_MESSAGE_TEXT_BYTES, MAX_MESSAGE_TEXT_LENGTH } from "@/lib/messagingRules";
 
 export function SendMessageForm({ recipient }: { recipient: Address }) {
   const [text, setText] = useState("");
@@ -30,11 +30,9 @@ export function SendMessageForm({ recipient }: { recipient: Address }) {
     }
   }, [receipt.isSuccess, queryClient]);
 
-  const byteLength = getByteLength(text);
-  const isValid =
-    recipientStatus.kind === "ready" &&
-    text.trim().length > 0 &&
-    byteLength <= MAX_MESSAGE_TEXT_BYTES;
+  const length = [...text].length;
+  const isTooLong = length > MAX_MESSAGE_TEXT_LENGTH || getByteLength(text) > MAX_MESSAGE_TEXT_BYTES;
+  const isValid = recipientStatus.kind === "ready" && text.trim().length > 0 && !isTooLong;
   const isBusy = isEncrypting || isPending || receipt.isLoading;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -87,12 +85,8 @@ export function SendMessageForm({ recipient }: { recipient: Address }) {
         className="resize-none rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
       />
       <div className="flex items-center justify-between">
-        <span
-          className={
-            byteLength > MAX_MESSAGE_TEXT_BYTES ? "text-sm text-red-600" : "text-sm text-zinc-500"
-          }
-        >
-          {byteLength}/{MAX_MESSAGE_TEXT_BYTES} octets
+        <span className={isTooLong ? "text-sm text-red-600" : "text-sm text-zinc-500"}>
+          {length}/{MAX_MESSAGE_TEXT_LENGTH}
         </span>
         <button
           type="submit"
