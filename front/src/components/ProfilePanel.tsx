@@ -5,7 +5,7 @@ import { isAddressEqual, zeroAddress } from "viem";
 import type { Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { PostCard } from "@/components/PostCard";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 import { useAuthorPosts } from "@/hooks/useAuthorPosts";
 import { PSEUDO_PATTERN } from "@/lib/pseudoRules";
 import { shortAddress } from "@/lib/shortAddress";
@@ -59,14 +59,14 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
   const { address } = useAccount();
   const isValidPseudo = PSEUDO_PATTERN.test(pseudo);
   const owner = useReadContract({
-    ...tweetchainContract,
+    ...socialContract,
     functionName: "getAuthorByPseudo",
     args: [pseudo],
     query: { enabled: isValidPseudo },
   });
   const ownerAddress = owner.data && owner.data !== zeroAddress ? owner.data : null;
   const author = useReadContract({
-    ...tweetchainContract,
+    ...socialContract,
     functionName: "authors",
     args: [ownerAddress ?? zeroAddress],
     query: { enabled: ownerAddress !== null },

@@ -9,7 +9,7 @@ import {
   useWaitForTransactionReceipt,
   useWriteContract,
 } from "wagmi";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 import { useMyVotes } from "@/hooks/useMyVotes";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import type { FeedPost } from "@/types/FeedPost";
@@ -27,7 +27,7 @@ export function VoteButtons({ post }: { post: FeedPost }) {
   const queryClient = useQueryClient();
   const myVotes = useMyVotes();
   const author = useReadContract({
-    ...tweetchainContract,
+    ...socialContract,
     functionName: "authors",
     args: [address ?? zeroAddress],
     query: { enabled: address !== undefined },
@@ -48,14 +48,14 @@ export function VoteButtons({ post }: { post: FeedPost }) {
   const isBusy = isPending || receipt.isLoading;
   const canVote =
     isRegistered &&
-    chainId === tweetchainContract.chainId &&
+    chainId === socialContract.chainId &&
     myVotes.isSuccess &&
     myVote === undefined &&
     !isBusy;
 
   function vote(choice: Vote) {
     mutate({
-      ...tweetchainContract,
+      ...socialContract,
       functionName: choice === "like" ? "likePost" : "dislikePost",
       args: [post.id],
     });

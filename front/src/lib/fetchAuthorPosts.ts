@@ -1,5 +1,5 @@
 import type { Address, PublicClient } from "viem";
-import { deployBlock, tweetchainContract } from "@/config/contract";
+import { socialDeployBlock, socialContract } from "@/config/socialContract";
 import { FEED_SIZE } from "@/lib/fetchFeed";
 import type { FeedPost } from "@/types/FeedPost";
 
@@ -10,10 +10,10 @@ export async function fetchAuthorPosts(
   pseudo: string,
 ): Promise<FeedPost[]> {
   const logs = await publicClient.getContractEvents({
-    ...tweetchainContract,
+    ...socialContract,
     eventName: "PostCreated",
     args: { author },
-    fromBlock: deployBlock,
+    fromBlock: socialDeployBlock,
   });
 
   const latestLogs = logs
@@ -24,7 +24,7 @@ export async function fetchAuthorPosts(
   const posts = await Promise.all(
     latestLogs.map((log) => {
       return publicClient.readContract({
-        ...tweetchainContract,
+        ...socialContract,
         functionName: "getPost",
         args: [log.args.id as bigint],
       });

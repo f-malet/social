@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { zeroAddress } from "viem";
 import { useAccount, useReadContract } from "wagmi";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 
 // Shown only once the connected account is registered, since a profile is reached by pseudo.
 export function MyProfileLink() {
   const { address } = useAccount();
   const author = useReadContract({
-    ...tweetchainContract,
+    ...socialContract,
     functionName: "authors",
     args: [address ?? zeroAddress],
     query: { enabled: address !== undefined },

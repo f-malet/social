@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { MAX_PSEUDO_LENGTH, PSEUDO_PATTERN } from "@/lib/pseudoRules";
 
@@ -29,7 +29,7 @@ export function RegisterForm() {
       return;
     }
     mutate({
-      ...tweetchainContract,
+      ...socialContract,
       functionName: "register",
       args: [pseudo],
     });

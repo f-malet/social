@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { MAX_POST_LENGTH } from "@/lib/pseudoRules";
 
@@ -31,7 +31,7 @@ export function ComposeForm() {
     }
     mutate(
       {
-        ...tweetchainContract,
+        ...socialContract,
         functionName: "createPost",
         args: [content],
       },

@@ -3,12 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Address, PublicClient } from "viem";
 import { useAccount, usePublicClient } from "wagmi";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 import { fetchMyVotes } from "@/lib/fetchMyVotes";
 
 export function useMyVotes() {
   const { address } = useAccount();
-  const publicClient = usePublicClient({ chainId: tweetchainContract.chainId });
+  const publicClient = usePublicClient({ chainId: socialContract.chainId });
 
   return useQuery({
     queryKey: ["my-votes", address],

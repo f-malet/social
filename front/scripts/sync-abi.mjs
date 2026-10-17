@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const contracts = [
-  { name: "Tweetchain", exportName: "tweetchainAbi", output: "tweetchainAbi.ts" },
+  { name: "Social", exportName: "socialAbi", output: "socialAbi.ts" },
   { name: "DM", exportName: "dmAbi", output: "dmAbi.ts" },
 ];
 

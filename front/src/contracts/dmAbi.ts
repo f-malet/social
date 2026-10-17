@@ -4,7 +4,7 @@ export const dmAbi = [
     "inputs": [
       {
         "internalType": "address",
-        "name": "tweetchainAddress",
+        "name": "socialAddress",
         "type": "address"
       }
     ],
@@ -156,10 +156,10 @@ export const dmAbi = [
   },
   {
     "inputs": [],
-    "name": "tweetchain",
+    "name": "social",
     "outputs": [
       {
-        "internalType": "contract ITweetchain",
+        "internalType": "contract ISocial",
         "name": "",
         "type": "address"
       }

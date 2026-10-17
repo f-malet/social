@@ -3,13 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 import type { PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 import { fetchFeed } from "@/lib/fetchFeed";
 
 const REFRESH_INTERVAL_MS = 15000;
 
 export function useFeed() {
-  const publicClient = usePublicClient({ chainId: tweetchainContract.chainId });
+  const publicClient = usePublicClient({ chainId: socialContract.chainId });
 
   return useQuery({
     queryKey: ["feed"],

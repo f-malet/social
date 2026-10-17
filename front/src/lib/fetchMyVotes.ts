@@ -1,5 +1,5 @@
 import type { Address, PublicClient } from "viem";
-import { deployBlock, tweetchainContract } from "@/config/contract";
+import { socialDeployBlock, socialContract } from "@/config/socialContract";
 import type { Vote } from "@/types/Vote";
 
 export async function fetchMyVotes(
@@ -8,16 +8,16 @@ export async function fetchMyVotes(
 ): Promise<Map<bigint, Vote>> {
   const [likes, dislikes] = await Promise.all([
     publicClient.getContractEvents({
-      ...tweetchainContract,
+      ...socialContract,
       eventName: "PostLiked",
       args: { voter },
-      fromBlock: deployBlock,
+      fromBlock: socialDeployBlock,
     }),
     publicClient.getContractEvents({
-      ...tweetchainContract,
+      ...socialContract,
       eventName: "PostDisliked",
       args: { voter },
-      fromBlock: deployBlock,
+      fromBlock: socialDeployBlock,
     }),
   ]);
 

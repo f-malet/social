@@ -1,6 +1,6 @@
 import { isAddressEqual } from "viem";
 import type { Address, Hex, PublicClient } from "viem";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 import { dmContract, dmDeployBlock } from "@/config/dmContract";
 import { decryptMessage } from "@/lib/decryptMessage";
 import type { Conversation } from "@/types/Conversation";
@@ -72,7 +72,7 @@ async function fetchCounterpart(publicClient: PublicClient, address: Address): P
       args: [address],
     }),
     publicClient.readContract({
-      ...tweetchainContract,
+      ...socialContract,
       functionName: "authors",
       args: [address],
     }),

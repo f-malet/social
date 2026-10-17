@@ -4,7 +4,7 @@ import { useAccount, useReadContract, useSwitchChain } from "wagmi";
 import { zeroAddress } from "viem";
 import { ComposeForm } from "@/components/ComposeForm";
 import { RegisterForm } from "@/components/RegisterForm";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 
 const PANEL_CLASSES =
   "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
@@ -13,7 +13,7 @@ export function AccountPanel() {
   const { address, isConnected, chainId } = useAccount();
   const { switchChain, isPending: isSwitching } = useSwitchChain();
   const author = useReadContract({
-    ...tweetchainContract,
+    ...socialContract,
     functionName: "authors",
     args: [address ?? zeroAddress],
     query: { enabled: address !== undefined },
@@ -27,14 +27,14 @@ export function AccountPanel() {
     );
   }
 
-  if (chainId !== tweetchainContract.chainId) {
+  if (chainId !== socialContract.chainId) {
     return (
       <div className={`${PANEL_CLASSES} flex items-center justify-between gap-3`}>
         <span>Ton wallet n&apos;est pas sur le bon réseau.</span>
         <button
           type="button"
           disabled={isSwitching}
-          onClick={() => switchChain({ chainId: tweetchainContract.chainId })}
+          onClick={() => switchChain({ chainId: socialContract.chainId })}
           className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950"
         >
           Changer de réseau

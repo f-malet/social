@@ -1,5 +1,5 @@
 import type { Address, PublicClient } from "viem";
-import { deployBlock, tweetchainContract } from "@/config/contract";
+import { socialDeployBlock, socialContract } from "@/config/socialContract";
 import type { FeedPost } from "@/types/FeedPost";
 
 export const FEED_SIZE = 10;
@@ -20,7 +20,7 @@ function getLatestIds(total: number): bigint[] {
 
 export async function fetchFeed(publicClient: PublicClient): Promise<FeedPost[]> {
   const total = await publicClient.readContract({
-    ...tweetchainContract,
+    ...socialContract,
     functionName: "getPostsCount",
   });
 
@@ -30,16 +30,16 @@ export async function fetchFeed(publicClient: PublicClient): Promise<FeedPost[]>
   }
 
   const logsPromise = publicClient.getContractEvents({
-    ...tweetchainContract,
+    ...socialContract,
     eventName: "PostCreated",
     args: { id: ids },
-    fromBlock: deployBlock,
+    fromBlock: socialDeployBlock,
   });
 
   const postsPromise = Promise.all(
     ids.map((id) => {
       return publicClient.readContract({
-        ...tweetchainContract,
+        ...socialContract,
         functionName: "getPost",
         args: [id],
       });
@@ -62,7 +62,7 @@ export async function fetchFeed(publicClient: PublicClient): Promise<FeedPost[]>
   const authorEntries = await Promise.all(
     authorAddresses.map(async (author): Promise<[Address, string]> => {
       const [pseudo] = await publicClient.readContract({
-        ...tweetchainContract,
+        ...socialContract,
         functionName: "authors",
         args: [author],
       });

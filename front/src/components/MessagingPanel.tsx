@@ -6,7 +6,7 @@ import { useAccount, useReadContract } from "wagmi";
 import { zeroAddress } from "viem";
 import { ActivateMessaging } from "@/components/ActivateMessaging";
 import { Inbox } from "@/components/Inbox";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 import { useMessagingKeys } from "@/hooks/useMessagingKeys";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 
@@ -17,7 +17,7 @@ export function MessagingPanel() {
   const { address, isConnected, chainId } = useAccount();
   const { keys, isUnlocking, error, unlock } = useMessagingKeys();
   const author = useReadContract({
-    ...tweetchainContract,
+    ...socialContract,
     functionName: "authors",
     args: [address ?? zeroAddress],
     query: { enabled: address !== undefined },
@@ -27,7 +27,7 @@ export function MessagingPanel() {
     return <p className={PANEL_CLASSES}>Connecte ton wallet pour accéder à tes messages.</p>;
   }
 
-  if (chainId !== tweetchainContract.chainId) {
+  if (chainId !== socialContract.chainId) {
     return (
       <p className={PANEL_CLASSES}>
         Ton wallet n&apos;est pas sur le bon réseau.{" "}

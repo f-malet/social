@@ -3,7 +3,7 @@
 import { zeroAddress, zeroHash } from "viem";
 import type { Address } from "viem";
 import { useReadContract } from "wagmi";
-import { tweetchainContract } from "@/config/contract";
+import { socialContract } from "@/config/socialContract";
 import { dmContract } from "@/config/dmContract";
 
 export type RecipientStatus =
@@ -17,7 +17,7 @@ export type RecipientStatus =
 export function useRecipientStatus(recipient: Address | null): RecipientStatus {
   const enabled = recipient !== null;
   const author = useReadContract({
-    ...tweetchainContract,
+    ...socialContract,
     functionName: "authors",
     args: [recipient ?? zeroAddress],
     query: { enabled },
