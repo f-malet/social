@@ -414,6 +414,25 @@ export const tweetchainAbi = [
   {
     "inputs": [
       {
+        "internalType": "string",
+        "name": "pseudo",
+        "type": "string"
+      }
+    ],
+    "name": "getAuthorByPseudo",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "uint256",
         "name": "id",
         "type": "uint256"
