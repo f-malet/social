@@ -17,8 +17,9 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 ### Stack
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
-- Un seul contrat : `contracts/Tweetchain.sol`.
-- Tests d'intégration TypeScript dans `test/Tweetchain.ts` (62 tests, fixtures `loadFixture`).
+- Deux contrats : `contracts/Tweetchain.sol` (profils, posts, votes, modération) et `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)).
+- Tests d'intégration TypeScript dans `test/Tweetchain.ts` (71 tests) et `test/DM.ts` (19 tests), fixtures `loadFixture`.
+- Déploiement Ignition : `ignition/modules/DM.ts` déploie Tweetchain puis DM (il réutilise `TweetchainModule`) ; `ignition/modules/Tweetchain.ts` ne déploie que Tweetchain.
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
 ### Constantes
@@ -93,6 +94,33 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 
 `NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `PostNotFound`, `AlreadyVoted`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`.
 
+### Contrat `DM` (messagerie privée)
+
+Le contrat ne chiffre rien et ne voit jamais un message en clair : il sert d'annuaire de clés publiques et de boîte aux lettres. Le chiffrement est fait dans le navigateur (voir [Messagerie privée](#messagerie-privée)).
+
+| Élément | Contenu |
+|---|---|
+| `MAX_MESSAGE_BYTES` | 4096 octets, taille maximale du payload chiffré |
+| `tweetchain` | Adresse du contrat Tweetchain, fixée au déploiement (`immutable`), lue via `authors(address)` |
+| `pubKeys` | `address → bytes32` (public) : clé publique X25519 de messagerie |
+
+| Fonction | Accès | Description |
+|---|---|---|
+| `setPubKey(key)` | Inscrit sur Tweetchain | Publie (ou remplace) la clé publique de l'appelant |
+| `send(to, data)` | Expéditeur et destinataire avec une clé | Émet le message chiffré dans l'event `Message` |
+
+**Règles**
+- `setPubKey` : l'appelant doit être inscrit sur Tweetchain, la clé ne peut pas être nulle. Une clé existante peut être remplacée par le contrat (le front ne le fait jamais).
+- `send` : l'expéditeur **et** le destinataire doivent avoir publié une clé (le destinataire a besoin de la clé de l'expéditeur pour déchiffrer). Payload non vide, 4096 octets maximum. S'écrire à soi-même est autorisé.
+- Le message n'est **jamais stocké** : il n'existe que dans l'event `Message`.
+- `setPubKey` et `send` sont appelés directement par l'utilisateur : l'identité repose sur `msg.sender`, un appel relayé par un autre contrat casserait l'authentification.
+
+**Événements** : `PubKeySet(user indexed, pubKey)`, `Message(from indexed, to indexed, data, timestamp)`. `from` et `to` étant indexés, chacun retrouve ses messages reçus et envoyés en filtrant les logs.
+
+**Erreurs** : `NotRegistered`, `EmptyPubKey`, `MissingPubKey`, `EmptyMessage`, `MessageTooLong`.
+
+**Public par nature** : qui écrit à qui, quand, et la taille de chaque message restent visibles on-chain. Seul le contenu est chiffré.
+
 ### Conventions de code et de test
 
 - Custom errors, events et structs déclarés au niveau du fichier.
@@ -105,7 +133,8 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 
 - Next.js 16 (App Router), React 19, TypeScript, Tailwind 4.
 - wagmi 3 + viem pour la lecture et l'écriture on-chain, Reown AppKit pour la connexion du wallet, TanStack Query pour le cache.
-- Le script `npm run sync-abi` synchronise l'ABI dans `src/contracts/tweetchainAbi.ts`.
+- `libsodium-wrappers` pour le chiffrement, chargé à la demande (uniquement sur les pages de messagerie).
+- Le script `npm run sync-abi` synchronise les ABI dans `src/contracts/tweetchainAbi.ts` et `src/contracts/dmAbi.ts`.
 
 ### Configuration
 
@@ -116,6 +145,8 @@ Variables d'environnement requises :
 | `NEXT_PUBLIC_TWEETCHAIN_ADDRESS` | Adresse du contrat déployé |
 | `NEXT_PUBLIC_REOWN_PROJECT_ID` | Identifiant de projet Reown |
 | `NEXT_PUBLIC_TWEETCHAIN_DEPLOY_BLOCK` | Bloc de déploiement (défaut `0`), point de départ de la lecture des événements |
+| `NEXT_PUBLIC_DM_ADDRESS` | Adresse du contrat `DM` déployé |
+| `NEXT_PUBLIC_DM_DEPLOY_BLOCK` | Bloc de déploiement de `DM` (défaut `0`), point de départ de la lecture des messages |
 
 ### Fonctionnalités
 
@@ -147,7 +178,42 @@ Variables d'environnement requises :
 - Après confirmation de la transaction, le fil et les votes sont rechargés.
 - Un post masqué affiche les compteurs sans boutons.
 
+### Messagerie privée
+
+Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la blockchain ne voit que du texte chiffré. Page `/messages`, lien « Messages » dans le header.
+
+**Chiffrement**
+- Algorithme : `crypto_box` de libsodium = échange de clés X25519 + chiffrement authentifié XSalsa20-Poly1305.
+- **Clés dérivées du wallet** : l'utilisateur signe un texte fixe (`KEY_DERIVATION_MESSAGE` dans `src/lib/messagingRules.ts`). `seed = crypto_generichash(32, signature)` puis `crypto_box_seed_keypair(seed)` donne la paire de clés. Même wallet + même texte = même signature = mêmes clés, sur n'importe quel navigateur : il n'y a rien à sauvegarder.
+- Le texte signé ne doit **jamais** changer : un autre texte donnerait d'autres clés et rendrait tout l'historique illisible.
+- La signature est gratuite (pas de transaction). Seule la clé **publique** part on-chain, via `setPubKey`.
+- **Envoi** (`src/lib/encryptMessage.ts`) : nonce aléatoire de 24 octets, `crypto_box_easy(texte, nonce, cléPubliqueDestinataire, maCléPrivée)`. Payload on-chain = `nonce (24 o) ‖ texte chiffré + MAC (16 o)`, soit 40 octets de surcoût : le texte est limité à 4096 − 40 = 4056 octets.
+- **Lecture** (`src/lib/decryptMessage.ts`) : `crypto_box_open_easy` avec la clé publique de l'interlocuteur et sa propre clé privée. Le même secret partagé (ECDH) est recalculé des deux côtés, ce qui permet aussi à l'expéditeur de relire ses propres messages. Un payload invalide ou chiffré pour quelqu'un d'autre s'affiche « Message illisible ».
+- Pas de forward secrecy : une clé privée qui fuite expose tout l'historique de ce compte.
+
+**Déverrouillage et conservation de la clé privée**
+- À l'arrivée sur `/messages`, bouton « Déverrouiller ma messagerie » qui demande la signature.
+- La paire de clés est gardée dans le `sessionStorage` (`tweetchain:messaging-keys`) : elle survit à un rechargement et à la navigation, elle est effacée à la fermeture de l'onglet et à la déconnexion du wallet, et elle est ignorée si un autre compte est connecté. Jamais de `localStorage`.
+- Si le stockage est indisponible, la clé reste en mémoire seulement.
+
+**Activation**
+- Si le compte n'a pas encore de clé publique on-chain, bouton « Activer la messagerie » (`setPubKey`, une transaction une fois pour toutes).
+- Le front ne remplace jamais une clé existante. Si la clé publiée ne correspond pas à celle dérivée de la signature (wallet à signature non déterministe), un avertissement bloque la messagerie.
+- Accès réservé aux comptes inscrits sur Tweetchain, connectés sur le bon réseau.
+
+**Pages**
+- `/messages` : bloc « Nouveau message » (saisie d'une adresse, puis « Écrire » ouvre la conversation) et liste des conversations, de la plus récente à la plus ancienne. Chaque ligne affiche `@pseudo`, l'adresse raccourcie, la date et l'aperçu du dernier message (préfixé « Toi : » si on l'a envoyé).
+- `/messages?to=0x…` : une seule conversation, avec lien « ← Conversations », en-tête `@pseudo` + adresse, fil des messages (les miens à droite), puis formulaire d'envoi avec compteur d'octets.
+- Dans le fil d'actualité, un lien ✉️ sur chaque post (sauf les siens, et seulement si connecté) ouvre `/messages?to=<auteur>`.
+- Sous le destinataire, son état est affiché : messagerie activée, pas encore activée, aucun compte Tweetchain, ou adresse invalide. L'envoi n'est possible que si le destinataire a publié une clé.
+
+**Lecture de l'historique**
+- Events `Message` filtrés sur `to = moi` et `from = moi` depuis `NEXT_PUBLIC_DM_DEPLOY_BLOCK`, dédoublonnés (message à soi-même), triés par bloc puis index de log.
+- Pour chaque interlocuteur : clé publique lue dans `pubKeys`, pseudo actuel lu via `authors(address)`.
+- Rafraîchissement automatique toutes les 15 secondes, et après confirmation d'un envoi.
+
 ### Pas encore dans le front
 
 - Changement de pseudo, masquage de post, administration des rôles.
 - Pagination du fil au-delà de 10 posts.
+- Messagerie : temps réel par écoute des events (aujourd'hui rafraîchissement toutes les 15 s), pagination de l'historique, cache local des messages, recherche d'un destinataire par pseudo.
