@@ -79,9 +79,16 @@ export function ConversationThread({ counterpart }: { counterpart: Address }) {
       <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <header className="flex flex-col gap-1">
           <div className="flex items-baseline gap-2">
-            <span className="font-semibold text-zinc-950 dark:text-zinc-50">
-              {pseudo ? `@${pseudo}` : "Inconnu"}
-            </span>
+            {pseudo ? (
+              <Link
+                href={`/u/${pseudo}`}
+                className="font-semibold text-zinc-950 hover:underline dark:text-zinc-50"
+              >
+                @{pseudo}
+              </Link>
+            ) : (
+              <span className="font-semibold text-zinc-950 dark:text-zinc-50">Inconnu</span>
+            )}
             <span className="font-mono text-xs text-zinc-500" title={counterpart}>
               {shortAddress(counterpart)}
             </span>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ConnectButton } from "@/components/ConnectButton";
+import { MyProfileLink } from "@/components/MyProfileLink";
 
 export function AppHeader() {
   return (
@@ -18,6 +19,7 @@ export function AppHeader() {
           >
             Messages
           </Link>
+          <MyProfileLink />
         </div>
         <ConnectButton />
       </div>

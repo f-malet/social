@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { FeedPost } from "@/types/FeedPost";
 import { MessageAuthorLink } from "@/components/MessageAuthorLink";
 import { VoteButtons } from "@/components/VoteButtons";
@@ -15,9 +16,12 @@ export function PostCard({ post }: { post: FeedPost }) {
     <article className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+          <Link
+            href={`/u/${post.pseudo}`}
+            className="font-semibold text-zinc-950 hover:underline dark:text-zinc-50"
+          >
             @{post.pseudo}
-          </span>
+          </Link>
           <span
             className="font-mono text-xs text-zinc-500"
             title={post.author}
