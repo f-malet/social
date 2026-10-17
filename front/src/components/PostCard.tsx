@@ -1,4 +1,5 @@
 import type { FeedPost } from "@/types/FeedPost";
+import { MessageAuthorLink } from "@/components/MessageAuthorLink";
 import { VoteButtons } from "@/components/VoteButtons";
 import { shortAddress } from "@/lib/shortAddress";
 
@@ -23,6 +24,7 @@ export function PostCard({ post }: { post: FeedPost }) {
           >
             {shortAddress(post.author)}
           </span>
+          <MessageAuthorLink author={post.author} pseudo={post.pseudo} />
         </div>
         <div className="flex items-baseline gap-2 text-xs text-zinc-500">
           <span>#{post.id.toString()}</span>
