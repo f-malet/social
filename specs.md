@@ -17,9 +17,9 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 ### Stack
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
-- Deux contrats : `contracts/Tweetchain.sol` (profils, posts, votes, modération) et `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)).
-- Tests d'intégration TypeScript dans `test/Tweetchain.ts` (70 tests) et `test/DM.ts` (15 tests), fixtures `loadFixture`.
-- Déploiement Ignition : `ignition/modules/DM.ts` déploie Tweetchain puis DM (il réutilise `TweetchainModule`) ; `ignition/modules/Tweetchain.ts` ne déploie que Tweetchain.
+- Deux contrats : `contracts/Social.sol` (profils, posts, votes, modération) et `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)).
+- Tests d'intégration TypeScript dans `test/Social.ts` (70 tests) et `test/DM.ts` (15 tests), fixtures `loadFixture`.
+- Déploiement Ignition : `ignition/modules/DM.ts` déploie Social puis DM (il réutilise `SocialModule`) ; `ignition/modules/Social.ts` ne déploie que Social.
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
 ### Constantes
@@ -104,16 +104,16 @@ Le contrat ne chiffre rien et ne voit jamais un message en clair : il sert d'ann
 | Élément | Contenu |
 |---|---|
 | `MAX_MESSAGE_BYTES` | 4096 octets, taille maximale du payload chiffré |
-| `tweetchain` | Adresse du contrat Tweetchain, fixée au déploiement (`immutable`), lue via `authors(address)` |
+| `social` | Adresse du contrat Social, fixée au déploiement (`immutable`), lue via `authors(address)` |
 | `pubKeys` | `address → bytes32` (public) : clé publique X25519 de messagerie |
 
 | Fonction | Accès | Description |
 |---|---|---|
-| `setPubKey(key)` | Inscrit sur Tweetchain | Publie (ou remplace) la clé publique de l'appelant |
+| `setPubKey(key)` | Inscrit sur Social | Publie (ou remplace) la clé publique de l'appelant |
 | `send(to, data)` | Expéditeur et destinataire avec une clé | Émet le message chiffré dans l'event `Message` |
 
 **Règles**
-- `setPubKey` : l'appelant doit être inscrit sur Tweetchain, la clé ne peut pas être nulle. Une clé existante peut être remplacée par le contrat (le front ne le fait jamais).
+- `setPubKey` : l'appelant doit être inscrit sur Social, la clé ne peut pas être nulle. Une clé existante peut être remplacée par le contrat (le front ne le fait jamais).
 - `send` : l'expéditeur **et** le destinataire doivent avoir publié une clé (le destinataire a besoin de la clé de l'expéditeur pour déchiffrer). Payload non vide, 4096 octets maximum. S'écrire à soi-même est autorisé.
 - Le message n'est **jamais stocké** : il n'existe que dans l'event `Message`.
 - `setPubKey` et `send` sont appelés directement par l'utilisateur : l'identité repose sur `msg.sender`, un appel relayé par un autre contrat casserait l'authentification.
@@ -137,7 +137,7 @@ Le contrat ne chiffre rien et ne voit jamais un message en clair : il sert d'ann
 - Next.js 16 (App Router), React 19, TypeScript, Tailwind 4.
 - wagmi 3 + viem pour la lecture et l'écriture on-chain, Reown AppKit pour la connexion du wallet, TanStack Query pour le cache.
 - `libsodium-wrappers` pour le chiffrement, chargé à la demande (uniquement sur les pages de messagerie).
-- Le script `npm run sync-abi` synchronise les ABI dans `src/contracts/tweetchainAbi.ts` et `src/contracts/dmAbi.ts`.
+- Le script `npm run sync-abi` synchronise les ABI dans `src/contracts/socialAbi.ts` et `src/contracts/dmAbi.ts`.
 
 ### Configuration
 
@@ -145,9 +145,9 @@ Variables d'environnement requises :
 
 | Variable | Rôle |
 |---|---|
-| `NEXT_PUBLIC_TWEETCHAIN_ADDRESS` | Adresse du contrat déployé |
+| `NEXT_PUBLIC_SOCIAL_ADDRESS` | Adresse du contrat `Social` déployé |
 | `NEXT_PUBLIC_REOWN_PROJECT_ID` | Identifiant de projet Reown |
-| `NEXT_PUBLIC_TWEETCHAIN_DEPLOY_BLOCK` | Bloc de déploiement (défaut `0`), point de départ de la lecture des événements |
+| `NEXT_PUBLIC_SOCIAL_DEPLOY_BLOCK` | Bloc de déploiement de `Social` (défaut `0`), point de départ de la lecture des événements |
 | `NEXT_PUBLIC_DM_ADDRESS` | Adresse du contrat `DM` déployé |
 | `NEXT_PUBLIC_DM_DEPLOY_BLOCK` | Bloc de déploiement de `DM` (défaut `0`), point de départ de la lecture des messages |
 
