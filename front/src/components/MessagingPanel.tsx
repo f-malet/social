@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { useAccount, useReadContract } from "wagmi";
 import { zeroAddress } from "viem";
 import { ActivateMessaging } from "@/components/ActivateMessaging";
@@ -77,7 +78,10 @@ export function MessagingPanel() {
 
   return (
     <ActivateMessaging publicKey={keys.publicKey}>
-      <Inbox />
+      {/* Inbox reads ?to= with useSearchParams, which needs a Suspense boundary. */}
+      <Suspense>
+        <Inbox />
+      </Suspense>
     </ActivateMessaging>
   );
 }
