@@ -45,7 +45,7 @@ contract Tweetchain is Ownable {
   Post[] posts;
   mapping(address => Author) public authors;
   mapping(address => bool) public isAdmin;
-  mapping(bytes32 => bool) pseudosTaken;
+  mapping(bytes32 => address) pseudoOwners;
   mapping(uint => mapping(address => bool)) hasVoted;
 
   modifier onlyRegistered() {
@@ -81,7 +81,7 @@ contract Tweetchain is Ownable {
     bytes32 oldHash = _pseudoHash(authors[msg.sender].pseudo);
     if (newHash != oldHash) {
       _reservePseudo(newHash, pseudo);
-      delete pseudosTaken[oldHash];
+      delete pseudoOwners[oldHash];
     }
     authors[msg.sender].pseudo = pseudo;
   }
@@ -147,6 +147,11 @@ contract Tweetchain is Ownable {
     return posts[id];
   }
 
+  // Case-insensitive, like pseudo uniqueness; returns address(0) for a free pseudo.
+  function getAuthorByPseudo(string calldata pseudo) external view returns (address) {
+    return pseudoOwners[_pseudoHash(pseudo)];
+  }
+
   function _vote(uint id) private {
     if (hasVoted[id][msg.sender]) {
       revert AlreadyVoted(id, msg.sender);
@@ -165,10 +170,10 @@ contract Tweetchain is Ownable {
   }
 
   function _reservePseudo(bytes32 pseudoHash, string memory pseudo) private {
-    if (pseudosTaken[pseudoHash]) {
+    if (pseudoOwners[pseudoHash] != address(0)) {
       revert PseudoTaken(pseudo);
     }
-    pseudosTaken[pseudoHash] = true;
+    pseudoOwners[pseudoHash] = msg.sender;
   }
 
   function _normalize(string memory value) private pure returns (bytes memory) {

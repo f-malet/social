@@ -228,6 +228,72 @@ describe("Tweetchain", function () {
     });
   });
 
+  describe("getAuthorByPseudo", function () {
+    describe("checks", function () {
+      it("Should revert when the pseudo is empty", async function () {
+        const { tweetchain } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(tweetchain.getAuthorByPseudo("")).to.be.revertedWithCustomError(
+          tweetchain,
+          "EmptyPseudo",
+        );
+      });
+
+      it("Should revert when the pseudo is longer than 12 characters", async function () {
+        const { tweetchain } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(tweetchain.getAuthorByPseudo("abcdefghijklm"))
+          .to.be.revertedWithCustomError(tweetchain, "PseudoTooLong")
+          .withArgs("abcdefghijklm");
+      });
+
+      it("Should revert when the pseudo contains an invalid character", async function () {
+        const { tweetchain } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(tweetchain.getAuthorByPseudo("alice!"))
+          .to.be.revertedWithCustomError(tweetchain, "InvalidPseudoCharacter")
+          .withArgs("alice!");
+      });
+    });
+
+    describe("effects", function () {
+      it("Should return the address of the author who owns the pseudo", async function () {
+        const { tweetchain, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        expect(await tweetchain.getAuthorByPseudo("alice")).to.equal(alice.address);
+      });
+
+      it("Should ignore the case of the pseudo", async function () {
+        const { tweetchain, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        expect(await tweetchain.getAuthorByPseudo("ALICE")).to.equal(alice.address);
+      });
+
+      it("Should return the zero address for a free pseudo", async function () {
+        const { tweetchain } = await networkHelpers.loadFixture(aliceFixture);
+
+        expect(await tweetchain.getAuthorByPseudo("bob")).to.equal(ethers.ZeroAddress);
+      });
+
+      it("Should follow a pseudo change", async function () {
+        const { tweetchain, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        await tweetchain.connect(alice).changePseudo("alice2");
+
+        expect(await tweetchain.getAuthorByPseudo("alice")).to.equal(ethers.ZeroAddress);
+        expect(await tweetchain.getAuthorByPseudo("alice2")).to.equal(alice.address);
+      });
+
+      it("Should keep the author when only the case of the pseudo changes", async function () {
+        const { tweetchain, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        await tweetchain.connect(alice).changePseudo("Alice");
+
+        expect(await tweetchain.getAuthorByPseudo("alice")).to.equal(alice.address);
+      });
+    });
+  });
+
   describe("createPost", function () {
     describe("checks", function () {
       it("Should accept a post of 640 bytes", async function () {
