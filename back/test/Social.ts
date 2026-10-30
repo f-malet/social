@@ -416,6 +416,14 @@ describe("Social", function () {
 
         expect(post.hidden).to.equal(false);
       });
+
+      it("Should return a post with no repost", async function () {
+        const { social } = await networkHelpers.loadFixture(alicePostFixture);
+
+        const post = await social.getPost(0);
+
+        expect(post.nbReposts).to.equal(0n);
+      });
     });
   });
 
@@ -518,6 +526,107 @@ describe("Social", function () {
         await expect(social.connect(bob).dislikePost(0))
           .to.emit(social, "PostDisliked")
           .withArgs(0n, bob.address);
+      });
+    });
+  });
+
+  describe("repostPost", function () {
+    describe("checks", function () {
+      it("Should revert when the reposter is not registered", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(alicePostFixture);
+
+        await expect(social.connect(bob).repostPost(0))
+          .to.be.revertedWithCustomError(social, "NotRegistered")
+          .withArgs(bob.address);
+      });
+
+      it("Should revert when the post does not exist", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        await expect(social.connect(alice).repostPost(0))
+          .to.be.revertedWithCustomError(social, "PostNotFound")
+          .withArgs(0n);
+      });
+
+      it("Should revert when the author reposts their own post", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(postFixture);
+
+        await expect(social.connect(alice).repostPost(0))
+          .to.be.revertedWithCustomError(social, "CannotRepostOwnPost")
+          .withArgs(0n);
+      });
+
+      it("Should revert when the reposter already reposted the post", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(postFixture);
+        await social.connect(bob).repostPost(0);
+
+        await expect(social.connect(bob).repostPost(0))
+          .to.be.revertedWithCustomError(social, "AlreadyReposted")
+          .withArgs(0n, bob.address);
+      });
+
+      it("Should revert when the post is hidden", async function () {
+        const { social, alice, bob } = await networkHelpers.loadFixture(postFixture);
+        await social.connect(alice).hidePost(0);
+
+        await expect(social.connect(bob).repostPost(0))
+          .to.be.revertedWithCustomError(social, "CannotRepostHiddenPost")
+          .withArgs(0n);
+      });
+    });
+
+    describe("effects", function () {
+      it("Should increment the reposts of the post", async function () {
+        const { social, bob, carol } = await networkHelpers.loadFixture(postFixture);
+        await social.connect(carol).register("carol");
+
+        await social.connect(bob).repostPost(0);
+        await social.connect(carol).repostPost(0);
+
+        expect((await social.getPost(0)).nbReposts).to.equal(2n);
+      });
+
+      it("Should record that the reposter reposted the post", async function () {
+        const { social, bob, carol } = await networkHelpers.loadFixture(postFixture);
+
+        await social.connect(bob).repostPost(0);
+
+        expect(await social.hasReposted(0, bob.address)).to.equal(true);
+        expect(await social.hasReposted(0, carol.address)).to.equal(false);
+      });
+
+      it("Should emit PostReposted with the id, the reposter and the block timestamp", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(postFixture);
+
+        const tx = await social.connect(bob).repostPost(0);
+
+        const block = await ethers.provider.getBlock("latest");
+        await expect(tx)
+          .to.emit(social, "PostReposted")
+          .withArgs(0n, bob.address, BigInt(block!.timestamp));
+      });
+
+      it("Should not change the votes, the visibility or the post count", async function () {
+        const { social, alice, bob } = await networkHelpers.loadFixture(postFixture);
+
+        await social.connect(bob).repostPost(0);
+
+        const post = await social.getPost(0);
+        expect(post.author).to.equal(alice.address);
+        expect(post.nbLikes).to.equal(0n);
+        expect(post.nbDislikes).to.equal(0n);
+        expect(post.hidden).to.equal(false);
+        expect(await social.getPostsCount()).to.equal(1n);
+        expect((await social.authors(bob.address)).nbPosts).to.equal(0n);
+      });
+
+      it("Should still let the reposter vote on the post", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(postFixture);
+        await social.connect(bob).repostPost(0);
+
+        await social.connect(bob).likePost(0);
+
+        expect((await social.getPost(0)).nbLikes).to.equal(1n);
       });
     });
   });

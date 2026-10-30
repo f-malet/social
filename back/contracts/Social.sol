@@ -16,6 +16,9 @@ error NotPostAuthorOrAdmin(uint id, address caller);
 error AlreadyAdmin(address user);
 error NotAdmin(address user);
 error AlreadyHidden(uint id);
+error CannotRepostOwnPost(uint id);
+error AlreadyReposted(uint id, address reposter);
+error CannotRepostHiddenPost(uint id);
 
 uint constant MAX_PSEUDO_LENGTH = 12;
 uint constant MAX_POST_BYTES = 640;
@@ -25,12 +28,15 @@ event AuthorRegistered(address indexed author, string pseudo);
 event PostLiked(uint indexed id, address indexed voter);
 event PostDisliked(uint indexed id, address indexed voter);
 event PostHidden(uint indexed id, address indexed by);
+event PostReposted(uint indexed id, address indexed reposter, uint timestamp);
 event AdminPromoted(address indexed admin, address indexed by);
 event AdminRevoked(address indexed admin, address indexed by);
 
 struct Post {
   address author;
   bool hidden;
+  // Packed with author and hidden in one storage slot: reposting costs no extra slot.
+  uint64 nbReposts;
   uint nbLikes;
   uint nbDislikes;
 }
@@ -47,6 +53,7 @@ contract Social is Ownable {
   mapping(address => bool) public isAdmin;
   mapping(bytes32 => address) pseudoOwners;
   mapping(uint => mapping(address => bool)) hasVoted;
+  mapping(uint => mapping(address => bool)) public hasReposted;
 
   modifier onlyRegistered() {
     if (!authors[msg.sender].exists) {
@@ -110,7 +117,7 @@ contract Social is Ownable {
       revert PostTooLong(bytes(content).length);
     }
     uint id = posts.length;
-    posts.push(Post(msg.sender, false, 0, 0));
+    posts.push(Post(msg.sender, false, 0, 0, 0));
     authors[msg.sender].nbPosts++;
     emit PostCreated(id, msg.sender, content, block.timestamp);
   }
@@ -125,6 +132,23 @@ contract Social is Ownable {
     _vote(id);
     posts[id].nbDislikes++;
     emit PostDisliked(id, msg.sender);
+  }
+
+  // A repost is only an event pointing to the original post: it keeps its id, votes and visibility.
+  function repostPost(uint id) external onlyRegistered postExists(id) {
+    Post storage post = posts[id];
+    if (post.author == msg.sender) {
+      revert CannotRepostOwnPost(id);
+    }
+    if (post.hidden) {
+      revert CannotRepostHiddenPost(id);
+    }
+    if (hasReposted[id][msg.sender]) {
+      revert AlreadyReposted(id, msg.sender);
+    }
+    hasReposted[id][msg.sender] = true;
+    post.nbReposts++;
+    emit PostReposted(id, msg.sender, block.timestamp);
   }
 
   function hidePost(uint id) external postExists(id) {
