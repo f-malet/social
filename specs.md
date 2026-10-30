@@ -17,9 +17,9 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 ### Stack
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
-- Deux contrats : `contracts/Social.sol` (profils, posts, votes, modération) et `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)).
-- Tests d'intégration TypeScript dans `test/Social.ts` (81 tests) et `test/DM.ts` (15 tests), fixtures `loadFixture`.
-- Déploiement Ignition : `ignition/modules/DM.ts` déploie Social puis DM (il réutilise `SocialModule`) ; `ignition/modules/Social.ts` ne déploie que Social.
+- Trois contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)) et `contracts/Donations.sol` (dons en ETH, voir [Contrat `Donations`](#contrat-donations-dons-en-eth)). `contracts/mocks/` contient des contrats utilisés seulement par les tests.
+- Tests d'intégration TypeScript dans `test/Social.ts` (81 tests), `test/DM.ts` (15 tests) et `test/Donations.ts` (13 tests), fixtures `loadFixture`.
+- Déploiement Ignition : `ignition/modules/DM.ts` déploie Social puis DM (il réutilise `SocialModule`) ; `ignition/modules/Donations.ts` déploie Donations en réutilisant le même Social ; `ignition/modules/Social.ts` ne déploie que Social. `npm run chain` lance DM puis Donations en deux déploiements successifs, pour que les adresses restent fixes sur un nœud neuf.
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
 ### Constantes
@@ -133,11 +133,37 @@ Le contrat ne chiffre rien et ne voit jamais un message en clair : il sert d'ann
 
 **Public par nature** : qui écrit à qui, quand, et la taille de chaque message restent visibles on-chain. Seul le contenu est chiffré.
 
+### Contrat `Donations` (dons en ETH)
+
+Un auteur inscrit envoie de l'ETH à un autre. L'ETH va directement au destinataire, mais chaque don est enregistré dans le contrat pour que d'autres fonctionnalités puissent s'appuyer dessus (par exemple, réserver quelque chose aux donateurs).
+
+| Élément | Contenu |
+|---|---|
+| `social` | Adresse du contrat Social, fixée au déploiement (`immutable`), lue via `authors(address)` |
+| `donated` | `donateur → destinataire → total en wei` (public) : cumul de tous les dons de l'un à l'autre |
+
+| Fonction | Accès | Description |
+|---|---|---|
+| `donate(to)` (`payable`) | Donateur et destinataire inscrits sur Social | Enregistre le don, émet `Donation`, puis envoie `msg.value` à `to` |
+
+**Règles**
+- Montant non nul, pas de don à soi-même, donateur **et** destinataire inscrits sur Social.
+- Envoi direct (push) : la transaction transfère l'ETH au destinataire avec `call{value: …}`. Le contrat ne garde jamais de fonds : il n'a pas de `receive`, un envoi d'ETH direct au contrat est refusé.
+- Ordre checks-effects-interactions : `donated` et l'event sont écrits avant l'envoi. Si le destinataire refuse l'ETH (contrat sans `receive`), `call` renvoie `false` et le contrat revert `DonationTransferFailed` : tout est annulé (enregistrement, event, ETH rendu au donateur), seul le gas est perdu.
+- Pas de commission, pas de message joint, dons à une personne (pas à un post).
+- Gas mesuré : ~78 600 pour le premier don à une personne (nouveau slot dans `donated`), ~61 500 pour les suivants.
+
+**Événement** : `Donation(from indexed, to indexed, amount, timestamp)`.
+
+**Erreurs** : `NotRegistered(user)` (donateur ou destinataire), `EmptyDonation`, `CannotDonateToSelf`, `DonationTransferFailed(to, amount)`.
+
+**Public par nature** : qui donne à qui, combien et quand est visible on-chain. Réserver du contenu aux donateurs ne peut se faire que dans le front, ou en chiffrant ce contenu : le texte des posts est lisible par tous dans les events.
+
 ### Conventions de code et de test
 
 - Custom errors, events et structs déclarés au niveau du fichier.
 - Fonctions publiques en haut du contrat, helpers privés en bas.
-- Tests rangés en `checks` puis `effects` (pas de groupe `interactions` tant qu'aucune fonction n'appelle l'extérieur).
+- Tests rangés en `checks` puis `effects`, plus `interactions` quand la fonction appelle l'extérieur (envoi d'ETH dans `Donations`).
 
 ## Front (`front/`)
 
