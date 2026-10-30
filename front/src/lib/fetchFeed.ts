@@ -1,18 +1,11 @@
 import type { Address, PublicClient } from "viem";
 import { socialDeployBlock, socialContract } from "@/config/socialContract";
+import { compareEntries, toFeedItems, type FeedEntry } from "@/lib/feedEntries";
 import { fetchPostsByIds } from "@/lib/fetchPostsByIds";
 import { fetchPseudos } from "@/lib/fetchPseudos";
 import type { FeedItem } from "@/types/FeedItem";
 
 export const FEED_SIZE = 10;
-
-type FeedEntry = {
-  id: bigint;
-  reposter: Address | null;
-  timestamp: bigint;
-  blockNumber: bigint;
-  logIndex: number;
-};
 
 function getLatestIds(total: number): bigint[] {
   const ids: bigint[] = [];
@@ -21,14 +14,6 @@ function getLatestIds(total: number): bigint[] {
     ids.push(BigInt(id));
   }
   return ids;
-}
-
-// Most recent first, in the order the chain recorded the events.
-function compareEntries(a: FeedEntry, b: FeedEntry): number {
-  if (a.blockNumber !== b.blockNumber) {
-    return a.blockNumber < b.blockNumber ? 1 : -1;
-  }
-  return b.logIndex - a.logIndex;
 }
 
 // The latest posts and reposts mixed together. A repost may point to a post
@@ -86,22 +71,5 @@ export async function fetchFeed(publicClient: PublicClient): Promise<FeedItem[]>
     fetchPseudos(publicClient, reposters),
   ]);
 
-  return entries.flatMap((entry): FeedItem[] => {
-    const post = postById.get(entry.id);
-    if (!post) {
-      return [];
-    }
-    if (!entry.reposter) {
-      return [{ kind: "post", post }];
-    }
-    return [
-      {
-        kind: "repost",
-        post,
-        reposter: entry.reposter,
-        reposterPseudo: pseudoByReposter.get(entry.reposter) ?? "",
-        timestamp: entry.timestamp,
-      },
-    ];
-  });
+  return toFeedItems(entries, postById, pseudoByReposter);
 }

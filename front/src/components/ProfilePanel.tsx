@@ -4,7 +4,7 @@ import Link from "next/link";
 import { isAddressEqual, zeroAddress } from "viem";
 import type { Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
-import { PostCard } from "@/components/PostCard";
+import { FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
 import { socialContract } from "@/config/socialContract";
 import { useAuthorPosts } from "@/hooks/useAuthorPosts";
 import { PSEUDO_PATTERN } from "@/lib/pseudoRules";
@@ -34,9 +34,9 @@ function AuthorPosts({ author, pseudo }: { author: Address; pseudo: string }) {
 
   return (
     <ul className="flex flex-col gap-3">
-      {posts.data.map((post) => (
-        <li key={post.id.toString()}>
-          <PostCard post={post} />
+      {posts.data.map((item) => (
+        <li key={getFeedItemKey(item)}>
+          <FeedItemCard item={item} />
         </li>
       ))}
     </ul>
@@ -126,7 +126,7 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">
-          Derniers posts
+          Posts et retweets
         </h2>
         <AuthorPosts author={ownerAddress} pseudo={currentPseudo} />
       </section>
