@@ -185,6 +185,8 @@ Variables d'environnement requises :
 | `NEXT_PUBLIC_SOCIAL_DEPLOY_BLOCK` | Bloc de déploiement de `Social` (défaut `0`), point de départ de la lecture des événements |
 | `NEXT_PUBLIC_DM_ADDRESS` | Adresse du contrat `DM` déployé |
 | `NEXT_PUBLIC_DM_DEPLOY_BLOCK` | Bloc de déploiement de `DM` (défaut `0`), point de départ de la lecture des messages |
+| `NEXT_PUBLIC_DONATIONS_ADDRESS` | Adresse du contrat `Donations` déployé |
+| `NEXT_PUBLIC_DONATIONS_DEPLOY_BLOCK` | Bloc de déploiement de `Donations` (défaut `0`), point de départ de la lecture des dons |
 
 ### Fonctionnalités
 
@@ -228,6 +230,12 @@ Variables d'environnement requises :
 - En-tête : pseudo (avec sa casse réelle, lu via `authors`), adresse raccourcie, nombre de posts, et bouton « Envoyer un message » (`/messages?to=…`) sauf sur son propre profil.
 - Section « Posts et retweets » : les 10 dernières entrées de l'auteur, du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter` (tous deux indexés), puis lecture des posts concernés. Mêmes cartes que le fil (votes, retweet, lien ✉️), rafraîchissement toutes les 15 secondes.
 - Lien « Mon profil » dans le header, visible quand le compte connecté est inscrit.
+
+**Dons**
+- Sur chaque profil, un bloc « Dons » affiche le nombre de dons reçus et leur total en ETH : événements `Donation` filtrés sur `to` (indexé), rafraîchissement toutes les 15 secondes.
+- Sur le profil de quelqu'un d'autre, si le compte connecté est inscrit : un champ montant (en ETH, point ou virgule, 18 décimales maximum) et un bouton « Faire un don ». Le bouton n'est actif que sur le bon réseau, avec un montant valide et inférieur au solde du wallet.
+- Au-dessus du champ, ce que le compte connecté a déjà donné à cette personne, lu dans `donated(moi, destinataire)`.
+- Après confirmation : message de remerciement, puis rechargement du total reçu, de « déjà donné » et du solde.
 
 ### Messagerie privée
 
