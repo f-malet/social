@@ -4,6 +4,7 @@ import Link from "next/link";
 import { isAddressEqual, zeroAddress } from "viem";
 import type { Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
+import { DonationPanel } from "@/components/DonationPanel";
 import { FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
 import { socialContract } from "@/config/socialContract";
 import { useAuthorPosts } from "@/hooks/useAuthorPosts";
@@ -124,6 +125,7 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
           </Link>
         ) : null}
       </section>
+      <DonationPanel recipient={ownerAddress} pseudo={currentPseudo} isMe={isMe} />
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">
           Posts et retweets

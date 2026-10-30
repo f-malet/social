@@ -23,6 +23,9 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   MissingPubKey: "Ce compte n'a pas encore activé la messagerie.",
   EmptyMessage: "Le message ne peut pas être vide.",
   MessageTooLong: "Le message est trop long.",
+  EmptyDonation: "Le don doit être supérieur à 0.",
+  CannotDonateToSelf: "Tu ne peux pas te faire un don à toi-même.",
+  DonationTransferFailed: "Le destinataire a refusé le don.",
 };
 
 export function getContractErrorMessage(error: Error): string {
