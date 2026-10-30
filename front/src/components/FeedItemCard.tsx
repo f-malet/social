@@ -2,6 +2,13 @@ import Link from "next/link";
 import { PostCard } from "@/components/PostCard";
 import type { FeedItem } from "@/types/FeedItem";
 
+function formatDate(timestamp: bigint): string {
+  return new Date(Number(timestamp) * 1000).toLocaleString("fr-FR", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 export function getFeedItemKey(item: FeedItem): string {
   if (item.kind === "post") {
     return `post-${item.post.id}`;
@@ -21,7 +28,7 @@ export function FeedItemCard({ item }: { item: FeedItem }) {
         <Link href={`/u/${item.reposterPseudo}`} className="font-medium hover:underline">
           @{item.reposterPseudo}
         </Link>{" "}
-        a retweeté
+        a retweeté · <time>{formatDate(item.timestamp)}</time>
       </p>
       <PostCard post={item.post} />
     </div>
