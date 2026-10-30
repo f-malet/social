@@ -18,7 +18,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
 - Deux contrats : `contracts/Social.sol` (profils, posts, votes, modération) et `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)).
-- Tests d'intégration TypeScript dans `test/Social.ts` (70 tests) et `test/DM.ts` (15 tests), fixtures `loadFixture`.
+- Tests d'intégration TypeScript dans `test/Social.ts` (81 tests) et `test/DM.ts` (15 tests), fixtures `loadFixture`.
 - Déploiement Ignition : `ignition/modules/DM.ts` déploie Social puis DM (il réutilise `SocialModule`) ; `ignition/modules/Social.ts` ne déploie que Social.
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
@@ -33,11 +33,12 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 
 | Élément | Contenu |
 |---|---|
-| `Post` | `author`, `hidden`, `nbLikes`, `nbDislikes` |
+| `Post` | `author`, `hidden`, `nbReposts` (`uint64`), `nbLikes`, `nbDislikes` |
 | `Author` | `pseudo`, `exists`, `nbPosts` |
 | `posts` | Tableau de `Post` ; l'id d'un post est son index |
 | `authors` | `address → Author` (public) |
 | `isAdmin` | `address → bool` (public) |
+| `hasReposted` | `id → address → bool` (public) : qui a retweeté quel post |
 | `pseudoOwners` | `hash du pseudo normalisé → address` (privé) : propriétaire de chaque pseudo, `address(0)` si libre |
 
 Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `PostCreated`.
@@ -51,6 +52,7 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 | `createPost(content)` | Inscrit | Publie un post |
 | `likePost(id)` | Inscrit | Like un post |
 | `dislikePost(id)` | Inscrit | Dislike un post |
+| `repostPost(id)` | Inscrit | Retweete le post d'un autre |
 | `hidePost(id)` | Auteur du post ou admin | Masque un post |
 | `promoteAdmin(user)` | Owner | Donne le rôle admin |
 | `revokeAdmin(user)` | Owner | Retire le rôle admin |
@@ -78,6 +80,13 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 - Le vote est définitif : pas de retrait ni de changement.
 - Le post doit exister.
 
+**Retweets**
+- Retweet simple : pas de texte ajouté. Un retweet n'est pas un nouveau post (pas d'entrée dans `posts`, pas d'id) : c'est l'événement `PostReposted(id, reposter, timestamp)` qui pointe vers l'original. Le contenu, les votes et le masquage restent ceux de l'original.
+- On ne retweete pas son propre post, ni un post masqué, et une seule fois par post.
+- Définitif : pas d'annulation pour l'instant (`hasReposted` permettrait d'ajouter un `unrepost` plus tard).
+- Le post doit exister.
+- `nbReposts` est un `uint64` rangé dans le même slot que `author` et `hidden` : pas de slot de stockage en plus (`createPost` +354 gas).
+
 **Modération**
 - `hidePost` est réservé à l'auteur du post ou à un admin.
 - Un post déjà masqué ne peut pas être masqué à nouveau.
@@ -89,13 +98,13 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 
 ### Événements
 
-`AuthorRegistered`, `PostCreated`, `PostLiked`, `PostDisliked`, `PostHidden`, `AdminPromoted`, `AdminRevoked`.
+`AuthorRegistered`, `PostCreated`, `PostLiked`, `PostDisliked`, `PostReposted`, `PostHidden`, `AdminPromoted`, `AdminRevoked`.
 
 `changePseudo` n'émet pas d'événement.
 
 ### Erreurs personnalisées
 
-`NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `PostNotFound`, `AlreadyVoted`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`.
+`NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `PostNotFound`, `AlreadyVoted`, `CannotRepostOwnPost`, `CannotRepostHiddenPost`, `AlreadyReposted`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`.
 
 ### Contrat `DM` (messagerie privée)
 
@@ -167,10 +176,11 @@ Variables d'environnement requises :
 - Les erreurs du contrat sont traduites en messages lisibles.
 
 **Fil d'actualité**
-- Affiche les 10 derniers posts, du plus récent au plus ancien.
+- Affiche les 10 dernières entrées, posts et retweets mélangés, du plus récent au plus ancien (ordre des blocs puis des logs).
 - Rafraîchissement automatique toutes les 15 secondes.
-- Lecture : `getPostsCount` puis `getPost(id)` pour chaque id, texte et date lus dans les événements `PostCreated`, pseudo lu via `authors(address)`.
-- Chaque post affiche le pseudo (lien vers le profil), l'adresse raccourcie, l'id, la date (locale `fr-FR`), le texte et les compteurs 👍 / 👎.
+- Lecture : `getPostsCount` donne les 10 derniers ids, dont on lit les événements `PostCreated` ; tous les événements `PostReposted` depuis le déploiement sont lus aussi. On garde les 10 plus récents, puis on lit les posts concernés (`getPost` pour les votes et le masquage, `PostCreated` pour le texte et la date) : un retweet peut pointer vers un post plus ancien que les 10 derniers. Pseudos lus via `authors(address)`.
+- Chaque post affiche le pseudo (lien vers le profil), l'adresse raccourcie, l'id, la date (locale `fr-FR`), le texte et les compteurs 👍 / 👎 / 🔁.
+- Un retweet affiche le post d'origine sous une ligne « 🔁 @pseudo a retweeté » (lien vers le profil). Un même post peut apparaître deux fois, comme post et comme retweet.
 - Un post masqué affiche « Ce post a été masqué. » à la place du texte.
 - États gérés : chargement, erreur de lecture (nœud local arrêté ?), fil vide.
 
@@ -181,10 +191,16 @@ Variables d'environnement requises :
 - Après confirmation de la transaction, le fil et les votes sont rechargés.
 - Un post masqué affiche les compteurs sans boutons.
 
+**Retweets**
+- Bouton 🔁 avec le compteur, à côté des votes.
+- Actif seulement si le wallet est connecté, sur le bon réseau, inscrit, que le post n'est pas le sien et qu'il ne l'a pas déjà retweeté.
+- Les retweets de l'utilisateur sont lus dans les événements `PostReposted` filtrés sur son adresse (`reposter` est indexé) ; un post déjà retweeté a son bouton mis en évidence.
+- Après confirmation, le fil, les profils et les retweets de l'utilisateur sont rechargés.
+
 **Profil**
 - Page `/u/<pseudo>`, insensible à la casse : le pseudo de l'URL est résolu avec `getAuthorByPseudo`. Pseudo mal formé ou libre : « Profil introuvable ».
 - En-tête : pseudo (avec sa casse réelle, lu via `authors`), adresse raccourcie, nombre de posts, et bouton « Envoyer un message » (`/messages?to=…`) sauf sur son propre profil.
-- Les 10 derniers posts de l'auteur, du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` (indexé), puis `getPost(id)` pour les votes et le masquage. Mêmes cartes que le fil (votes, lien ✉️), rafraîchissement toutes les 15 secondes.
+- Section « Posts et retweets » : les 10 dernières entrées de l'auteur, du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter` (tous deux indexés), puis lecture des posts concernés. Mêmes cartes que le fil (votes, retweet, lien ✉️), rafraîchissement toutes les 15 secondes.
 - Lien « Mon profil » dans le header, visible quand le compte connecté est inscrit.
 
 ### Messagerie privée
@@ -224,5 +240,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 ### Pas encore dans le front
 
 - Changement de pseudo, masquage de post, administration des rôles.
-- Pagination du fil au-delà de 10 posts.
+- Pagination du fil au-delà de 10 entrées.
+- Annulation d'un retweet, retweet avec commentaire.
+- Lecture des retweets par plages de blocs : le fil lit aujourd'hui tous les `PostReposted` depuis le déploiement.
 - Messagerie : temps réel par écoute des events (aujourd'hui rafraîchissement toutes les 15 s), pagination de l'historique, cache local des messages, recherche d'un destinataire par pseudo.

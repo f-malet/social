@@ -4,7 +4,7 @@ Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/
 
 Deux contrats :
 
-- `Social` : profils, posts, votes et modération ;
+- `Social` : profils, posts, votes, retweets et modération ;
 - `DM` : messagerie privée chiffrée de bout en bout. Il lit `Social` pour vérifier que l'utilisateur est inscrit, et se déploie donc après lui.
 
 ## Lancer le projet en local
@@ -25,7 +25,7 @@ Dans un premier terminal, à laisser ouvert :
 ```shell
 cd back
 npm run chain        # nœud local + déploiement de Social et DM
-npm run chain:seed   # idem, puis profils et tweets de démo (alice, bob, carol)
+npm run chain:seed   # idem, puis profils, tweets, votes et retweets de démo (alice, bob, carol)
 ```
 
 Le script démarre le nœud, déploie les deux contrats, affiche leurs adresses et garde le nœud ouvert (Ctrl+C pour l'arrêter). On passe ensuite directement à l'étape 3.
@@ -58,7 +58,7 @@ npx hardhat ignition deploy ignition/modules/DM.ts --network localhost --reset
 - `--reset` est nécessaire après chaque redémarrage du nœud : sinon Ignition réutilise l'ancien état de `ignition/deployments/chain-31337/` qui ne correspond plus à la chaîne.
 - Les adresses déployées sont affichées en fin de commande et enregistrées dans `ignition/deployments/chain-31337/deployed_addresses.json` (clés `SocialModule#Social` et `DMModule#DM`).
 
-Optionnel, pour peupler la chaîne avec quelques profils et tweets (alice, bob, carol) :
+Optionnel, pour peupler la chaîne avec quelques profils, tweets, votes et retweets (alice, bob, carol) :
 
 ```shell
 SOCIAL_ADDRESS=<adresse_de_Social> npx hardhat run scripts/seed-local.ts
