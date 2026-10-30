@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 const contracts = [
   { name: "Social", exportName: "socialAbi", output: "socialAbi.ts" },
   { name: "DM", exportName: "dmAbi", output: "dmAbi.ts" },
+  { name: "Donations", exportName: "donationsAbi", output: "donationsAbi.ts" },
 ];
 
 for (const contract of contracts) {
