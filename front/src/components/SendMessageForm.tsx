@@ -13,6 +13,15 @@ import { getByteLength } from "@/lib/getByteLength";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { MAX_MESSAGE_TEXT_BYTES, MAX_MESSAGE_TEXT_LENGTH } from "@/lib/messagingRules";
 
+// Cut by code points, like the counter: the textarea maxLength counts UTF-16 units,
+// so an emoji would count twice.
+function limitLength(value: string): string {
+  const characters = [...value];
+  return characters.length > MAX_MESSAGE_TEXT_LENGTH
+    ? characters.slice(0, MAX_MESSAGE_TEXT_LENGTH).join("")
+    : value;
+}
+
 export function SendMessageForm({ recipient }: { recipient: Address }) {
   const [text, setText] = useState("");
   const [isEncrypting, setIsEncrypting] = useState(false);
@@ -79,7 +88,7 @@ export function SendMessageForm({ recipient }: { recipient: Address }) {
       <textarea
         id="message"
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => setText(limitLength(event.target.value))}
         rows={3}
         placeholder="Ton message, chiffré de bout en bout"
         className="resize-none rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
