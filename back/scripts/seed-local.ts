@@ -45,4 +45,18 @@ await (await social.connect(carol).likePost(0)).wait();
 await (await social.connect(alice).dislikePost(1)).wait();
 await (await social.connect(carol).hidePost(8)).wait();
 
-console.log(`Seeded ${authors.length} authors and ${posts.length} posts`);
+// Reposts of older posts, so they come back to the top of the feed.
+const reposts = [
+  { signer: bob, id: 0 },
+  { signer: carol, id: 0 },
+  { signer: carol, id: 3 },
+  { signer: alice, id: 2 },
+];
+
+for (const { signer, id } of reposts) {
+  await (await social.connect(signer).repostPost(id)).wait();
+}
+
+console.log(
+  `Seeded ${authors.length} authors, ${posts.length} posts and ${reposts.length} reposts`,
+);
