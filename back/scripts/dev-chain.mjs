@@ -1,4 +1,4 @@
-// Starts a local Hardhat node, deploys Social + DM on it, and keeps the node running.
+// Starts a local Hardhat node, deploys Social, DM and Donations on it, and keeps the node running.
 // Usage: npm run chain            (node + deploy)
 //        npm run chain -- --seed  (node + deploy + scripts/seed-local.ts)
 import { spawn } from "node:child_process";
@@ -74,6 +74,15 @@ try {
     "localhost",
     "--reset",
   ]);
+  // A second deployment, so that Donations comes after DM and their addresses stay fixed.
+  // Ignition reuses the Social already deployed by the DM module.
+  await runHardhat([
+    "ignition",
+    "deploy",
+    "ignition/modules/Donations.ts",
+    "--network",
+    "localhost",
+  ]);
 
   const addresses = JSON.parse(readFileSync(DEPLOYED_ADDRESSES, "utf8"));
   const socialAddress = addresses["SocialModule#Social"];
@@ -86,7 +95,8 @@ try {
 Local chain ready (Ctrl+C to stop):
   Social      ${socialAddress}
   DM          ${addresses["DMModule#DM"]}
-These must match NEXT_PUBLIC_SOCIAL_ADDRESS and NEXT_PUBLIC_DM_ADDRESS in front/.env.local.
+  Donations   ${addresses["DonationsModule#Donations"]}
+These must match NEXT_PUBLIC_SOCIAL_ADDRESS, NEXT_PUBLIC_DM_ADDRESS and NEXT_PUBLIC_DONATIONS_ADDRESS in front/.env.local.
 After a restart, clear the activity data in MetaMask (stale nonces).
 `);
 } catch (error) {
