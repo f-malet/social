@@ -62,7 +62,7 @@ export function VoteButtons({ post }: { post: FeedPost }) {
   }
 
   return (
-    <div className="mt-3 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <div className="flex gap-2 text-sm text-zinc-500">
         <button
           type="button"

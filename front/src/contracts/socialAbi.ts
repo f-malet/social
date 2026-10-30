@@ -47,11 +47,49 @@ export const socialAbi = [
       },
       {
         "internalType": "address",
+        "name": "reposter",
+        "type": "address"
+      }
+    ],
+    "name": "AlreadyReposted",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
         "name": "voter",
         "type": "address"
       }
     ],
     "name": "AlreadyVoted",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "CannotRepostHiddenPost",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "CannotRepostOwnPost",
     "type": "error"
   },
   {
@@ -344,6 +382,31 @@ export const socialAbi = [
     "type": "event"
   },
   {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "reposter",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "timestamp",
+        "type": "uint256"
+      }
+    ],
+    "name": "PostReposted",
+    "type": "event"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",
@@ -453,6 +516,11 @@ export const socialAbi = [
             "type": "bool"
           },
           {
+            "internalType": "uint64",
+            "name": "nbReposts",
+            "type": "uint64"
+          },
+          {
             "internalType": "uint256",
             "name": "nbLikes",
             "type": "uint256"
@@ -479,6 +547,30 @@ export const socialAbi = [
         "internalType": "uint256",
         "name": "",
         "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "name": "hasReposted",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
       }
     ],
     "stateMutability": "view",
@@ -571,6 +663,19 @@ export const socialAbi = [
   {
     "inputs": [],
     "name": "renounceOwnership",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "repostPost",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

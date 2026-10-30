@@ -8,5 +8,6 @@ export type FeedPost = {
   timestamp: bigint;
   nbLikes: bigint;
   nbDislikes: bigint;
+  nbReposts: bigint;
   hidden: boolean;
 };

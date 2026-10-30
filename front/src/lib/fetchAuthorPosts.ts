@@ -41,6 +41,7 @@ export async function fetchAuthorPosts(
       timestamp: log.args.timestamp ?? 0n,
       nbLikes: post.nbLikes,
       nbDislikes: post.nbDislikes,
+      nbReposts: post.nbReposts,
       hidden: post.hidden,
     };
   });

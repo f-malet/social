@@ -82,6 +82,7 @@ export async function fetchFeed(publicClient: PublicClient): Promise<FeedPost[]>
       timestamp: postEvent?.timestamp ?? 0n,
       nbLikes: post.nbLikes,
       nbDislikes: post.nbDislikes,
+      nbReposts: post.nbReposts,
       hidden: post.hidden,
     };
   });

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { FeedPost } from "@/types/FeedPost";
 import { MessageAuthorLink } from "@/components/MessageAuthorLink";
+import { RepostButton } from "@/components/RepostButton";
 import { VoteButtons } from "@/components/VoteButtons";
 import { shortAddress } from "@/lib/shortAddress";
 
@@ -50,9 +51,13 @@ export function PostCard({ post }: { post: FeedPost }) {
         <footer className="mt-3 flex gap-4 text-sm text-zinc-500">
           <span>👍 {post.nbLikes.toString()}</span>
           <span>👎 {post.nbDislikes.toString()}</span>
+          <span>🔁 {post.nbReposts.toString()}</span>
         </footer>
       ) : (
-        <VoteButtons post={post} />
+        <footer className="mt-3 flex flex-wrap items-start gap-2">
+          <VoteButtons post={post} />
+          <RepostButton post={post} />
+        </footer>
       )}
     </article>
   );
