@@ -1,6 +1,6 @@
 "use client";
 
-import { PostCard } from "@/components/PostCard";
+import { FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
 import { useFeed } from "@/hooks/useFeed";
 
 export function Feed() {
@@ -24,9 +24,9 @@ export function Feed() {
 
   return (
     <ul className="flex flex-col gap-3">
-      {feed.data.map((post) => (
-        <li key={post.id.toString()}>
-          <PostCard post={post} />
+      {feed.data.map((item) => (
+        <li key={getFeedItemKey(item)}>
+          <FeedItemCard item={item} />
         </li>
       ))}
     </ul>

@@ -1,12 +1,17 @@
 import type { Address, PublicClient } from "viem";
 import { socialDeployBlock, socialContract } from "@/config/socialContract";
-import type { FeedPost } from "@/types/FeedPost";
+import { fetchPostsByIds } from "@/lib/fetchPostsByIds";
+import { fetchPseudos } from "@/lib/fetchPseudos";
+import type { FeedItem } from "@/types/FeedItem";
 
 export const FEED_SIZE = 10;
 
-type PostEvent = {
-  content: string;
+type FeedEntry = {
+  id: bigint;
+  reposter: Address | null;
   timestamp: bigint;
+  blockNumber: bigint;
+  logIndex: number;
 };
 
 function getLatestIds(total: number): bigint[] {
@@ -18,72 +23,85 @@ function getLatestIds(total: number): bigint[] {
   return ids;
 }
 
-export async function fetchFeed(publicClient: PublicClient): Promise<FeedPost[]> {
+// Most recent first, in the order the chain recorded the events.
+function compareEntries(a: FeedEntry, b: FeedEntry): number {
+  if (a.blockNumber !== b.blockNumber) {
+    return a.blockNumber < b.blockNumber ? 1 : -1;
+  }
+  return b.logIndex - a.logIndex;
+}
+
+// The latest posts and reposts mixed together. A repost may point to a post
+// older than the latest ones, so the posts are read once the entries are picked.
+export async function fetchFeed(publicClient: PublicClient): Promise<FeedItem[]> {
   const total = await publicClient.readContract({
     ...socialContract,
     functionName: "getPostsCount",
   });
 
-  const ids = getLatestIds(Number(total));
-  if (ids.length === 0) {
+  const latestIds = getLatestIds(Number(total));
+  if (latestIds.length === 0) {
     return [];
   }
 
-  const logsPromise = publicClient.getContractEvents({
-    ...socialContract,
-    eventName: "PostCreated",
-    args: { id: ids },
-    fromBlock: socialDeployBlock,
-  });
-
-  const postsPromise = Promise.all(
-    ids.map((id) => {
-      return publicClient.readContract({
-        ...socialContract,
-        functionName: "getPost",
-        args: [id],
-      });
+  const [createdLogs, repostedLogs] = await Promise.all([
+    publicClient.getContractEvents({
+      ...socialContract,
+      eventName: "PostCreated",
+      args: { id: latestIds },
+      fromBlock: socialDeployBlock,
     }),
-  );
+    publicClient.getContractEvents({
+      ...socialContract,
+      eventName: "PostReposted",
+      fromBlock: socialDeployBlock,
+    }),
+  ]);
 
-  const [logs, posts] = await Promise.all([logsPromise, postsPromise]);
+  const entries: FeedEntry[] = [
+    ...createdLogs.map((log) => ({
+      id: log.args.id as bigint,
+      reposter: null,
+      timestamp: log.args.timestamp ?? 0n,
+      blockNumber: log.blockNumber,
+      logIndex: log.logIndex,
+    })),
+    ...repostedLogs.map((log) => ({
+      id: log.args.id as bigint,
+      reposter: log.args.reposter as Address,
+      timestamp: log.args.timestamp ?? 0n,
+      blockNumber: log.blockNumber,
+      logIndex: log.logIndex,
+    })),
+  ]
+    .sort(compareEntries)
+    .slice(0, FEED_SIZE);
 
-  const eventById = new Map<bigint, PostEvent>();
-  for (const log of logs) {
-    if (log.args.id !== undefined) {
-      eventById.set(log.args.id, {
-        content: log.args.content ?? "",
-        timestamp: log.args.timestamp ?? 0n,
-      });
+  const reposters = entries.flatMap((entry) => (entry.reposter ? [entry.reposter] : []));
+  const [postById, pseudoByReposter] = await Promise.all([
+    fetchPostsByIds(
+      publicClient,
+      entries.map((entry) => entry.id),
+    ),
+    fetchPseudos(publicClient, reposters),
+  ]);
+
+  return entries.flatMap((entry): FeedItem[] => {
+    const post = postById.get(entry.id);
+    if (!post) {
+      return [];
     }
-  }
-
-  const authorAddresses = [...new Set(posts.map((post) => post.author))];
-  const authorEntries = await Promise.all(
-    authorAddresses.map(async (author): Promise<[Address, string]> => {
-      const [pseudo] = await publicClient.readContract({
-        ...socialContract,
-        functionName: "authors",
-        args: [author],
-      });
-      return [author, pseudo];
-    }),
-  );
-  const pseudoByAuthor = new Map(authorEntries);
-
-  return ids.map((id, index) => {
-    const post = posts[index];
-    const postEvent = eventById.get(id);
-    return {
-      id,
-      author: post.author,
-      pseudo: pseudoByAuthor.get(post.author) ?? "",
-      content: postEvent?.content ?? "",
-      timestamp: postEvent?.timestamp ?? 0n,
-      nbLikes: post.nbLikes,
-      nbDislikes: post.nbDislikes,
-      nbReposts: post.nbReposts,
-      hidden: post.hidden,
-    };
+    if (!entry.reposter) {
+      return [{ kind: "post", post }];
+    }
+    return [
+      {
+        kind: "repost",
+        post,
+        reposter: entry.reposter,
+        reposterPseudo: pseudoByReposter.get(entry.reposter) ?? "",
+        timestamp: entry.timestamp,
+      },
+    ];
   });
 }
