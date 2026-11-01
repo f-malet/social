@@ -7,7 +7,7 @@ export function RecipientHint({ status }: { status: RecipientStatus }) {
     case "error":
       return <p className="text-sm text-red-600">Impossible de vérifier ce destinataire.</p>;
     case "unknown":
-      return <p className="text-sm text-red-600">Aucun compte Tweetchain à cette adresse.</p>;
+      return <p className="text-sm text-red-600">Aucun compte Social à cette adresse.</p>;
     case "inactive":
       return (
         <p className="text-sm text-amber-600">

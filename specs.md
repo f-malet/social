@@ -1,4 +1,4 @@
-# Tweetchain — Spécifications
+# Social — Spécifications
 
 Réseau social type Twitter dont la source de vérité est la blockchain.
 
@@ -258,13 +258,13 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 **Activation**
 - Si le compte n'a pas encore de clé publique on-chain, bouton « Activer la messagerie » (`setPubKey`, une transaction une fois pour toutes).
 - Le front ne remplace jamais une clé existante. Si la clé publiée ne correspond pas à celle dérivée de la signature (wallet à signature non déterministe), un avertissement bloque la messagerie.
-- Accès réservé aux comptes inscrits sur Tweetchain, connectés sur le bon réseau.
+- Accès réservé aux comptes inscrits sur Social, connectés sur le bon réseau.
 
 **Pages**
 - `/messages` : bloc « Nouveau message » (saisie d'une adresse, puis « Écrire » ouvre la conversation) et liste des conversations, de la plus récente à la plus ancienne. Chaque ligne affiche `@pseudo`, l'adresse raccourcie, la date et l'aperçu du dernier message (préfixé « Toi : » si on l'a envoyé).
 - `/messages?to=0x…` : une seule conversation, avec lien « ← Conversations », en-tête `@pseudo` + adresse, fil des messages (les miens à droite), puis formulaire d'envoi avec compteur de caractères : 1024 caractères maximum (`MAX_MESSAGE_TEXT_LENGTH`), la saisie s'arrête à cette limite (un texte collé trop long est coupé). La limite de 4056 octets reste vérifiée, elle ne bloque qu'un texte presque entièrement fait d'emojis.
 - Dans le fil d'actualité, un lien ✉️ sur chaque post (sauf les siens, et seulement si connecté) ouvre `/messages?to=<auteur>`.
-- Sous le destinataire, son état est affiché : messagerie activée, pas encore activée, aucun compte Tweetchain, ou adresse invalide. L'envoi n'est possible que si le destinataire a publié une clé.
+- Sous le destinataire, son état est affiché : messagerie activée, pas encore activée, aucun compte Social, ou adresse invalide. L'envoi n'est possible que si le destinataire a publié une clé.
 
 **Lecture de l'historique**
 - Events `Message` filtrés sur `to = moi` et `from = moi` depuis `NEXT_PUBLIC_DM_DEPLOY_BLOCK`, dédoublonnés (message à soi-même), triés par bloc puis index de log.

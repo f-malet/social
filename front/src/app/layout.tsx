@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Tweetchain",
+  title: "Social",
   description: "A Twitter-like on the blockchain",
 };
 

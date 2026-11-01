@@ -15,7 +15,7 @@ createAppKit({
   networks,
   defaultNetwork: hardhat,
   metadata: {
-    name: "Tweetchain",
+    name: "Social",
     description: "A Twitter-like on the blockchain",
     url: "http://localhost:3000",
     icons: [],

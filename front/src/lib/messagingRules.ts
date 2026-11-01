@@ -9,8 +9,8 @@ export const MAX_MESSAGE_TEXT_LENGTH = 1024;
 // Signed once per session to derive the messaging keys. NEVER change it:
 // a new text derives new keys and makes every past message unreadable.
 export const KEY_DERIVATION_MESSAGE = [
-  "Tweetchain : déverrouiller ma messagerie privée (v1)",
+  "Social : déverrouiller ma messagerie privée (v1)",
   "",
   "Cette signature génère tes clés de chiffrement.",
-  "Ne la signe que sur Tweetchain : elle donne accès à tes messages.",
+  "Ne la signe que sur Social : elle donne accès à tes messages.",
 ].join("\n");

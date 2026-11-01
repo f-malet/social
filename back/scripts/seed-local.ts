@@ -22,7 +22,7 @@ for (const { signer, pseudo } of authors) {
 }
 
 const posts = [
-  { signer: alice, content: "Hello Tweetchain !" },
+  { signer: alice, content: "Hello Social !" },
   { signer: bob, content: "Premier post sur la blockchain." },
   { signer: carol, content: "Les événements, c'est moins cher que le storage." },
   { signer: alice, content: "Quelqu'un a testé Sepolia ?" },

@@ -1,6 +1,6 @@
 # back
 
-Contrats Solidity (Hardhat 3) de Tweetchain : `contracts/Social.sol`, `contracts/DM.sol` et `contracts/Donations.sol`.
+Contrats Solidity (Hardhat 3) de Social : `contracts/Social.sol`, `contracts/DM.sol` et `contracts/Donations.sol`.
 
 Installation, déploiement local et tests : voir le [README à la racine du projet](../README.md). Le détail du comportement des contrats est dans [`specs.md`](../specs.md).
 
