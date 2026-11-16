@@ -1,4 +1,4 @@
-# social
+stop# social
 
 Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/`, front Next.js (wagmi + Reown AppKit) dans `front/`.
 
@@ -130,9 +130,42 @@ Dans MetaMask :
 | 2 | `back/` | `npx hardhat ignition deploy ignition/modules/Donations.ts --network localhost` |
 | 2 | `front/` | `npm run sync-abi` (si un contrat a changé) puis `npm run dev` |
 
+## Mise en production
+
+Pas encore faite. Le plan (Base Sepolia puis Base, front sur Vercel, trois environnements en parallèle) est décrit dans [deploiement.md](deploiement.md).
+
+## Évolutions prévues
+
+### Photos sur IPFS
+
+Le texte des posts reste on-chain ; les photos, trop lourdes pour la blockchain, vont sur IPFS via un service d'hébergement (Pinata).
+
+1. Le navigateur appelle une route Next.js (`src/app/api/upload-url/route.ts`) avec l'adresse de l'utilisateur et une signature de son wallet.
+2. La route vérifie la signature et que l'adresse est inscrite (`authors(address)`), puis demande à Pinata un **lien d'envoi temporaire** : une seule image, taille limitée, quelques minutes.
+3. Le navigateur envoie la photo **directement à Pinata** avec ce lien. Elle ne passe jamais par le serveur.
+4. Pinata renvoie le CID, que le front ajoute au post (`ipfs://…`) ; le CID n'est pas compté dans la limite de 160 caractères.
+5. À l'affichage, le front montre l'image via une passerelle IPFS.
+
+La clé Pinata (`PINATA_JWT`, sans préfixe `NEXT_PUBLIC_`) reste côté serveur. Si la route tombe, seul l'ajout de photos est bloqué. Un post masqué cache son image, et on peut arrêter d'héberger le fichier sur Pinata.
+
+### Hashtags et vue par hashtag
+
+Un post peut contenir des hashtags (`#web3`), et une vue dédiée affiche le fil d'un hashtag, en plus du fil général, du fil des abonnements et du profil.
+
+- Le texte d'un post n'est pas filtrable on-chain : un `string` dans un événement ne peut pas servir de filtre. Le contrat doit donc émettre un événement par hashtag, par exemple `PostTagged(bytes32 indexed tag, uint indexed id)`, où `tag` est le hash du hashtag normalisé (en minuscules).
+- Le front extrait les hashtags du texte et les passe au contrat avec le post. Le nombre de hashtags par post est limité, pour borner le gas.
+- La vue d'un hashtag lit les événements `PostTagged` filtrés par ce hash, par tranches de blocs comme le reste du fil.
+
+### Dons en USDC
+
+Aujourd'hui les dons sont en ETH ; l'USDC est envisagé ensuite.
+
 ## Tests des contrats
 
 ```shell
 cd back
 npx hardhat test
 ```
+
+
+claude --resume 9dbdacef-0bf3-427a-8527-ce90f57cc5b0
