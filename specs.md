@@ -278,3 +278,210 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 - Annulation d'un retweet, retweet avec commentaire.
 - Lecture des retweets par plages de blocs : le fil lit aujourd'hui tous les `PostReposted` depuis le déploiement.
 - Messagerie : temps réel par écoute des events (aujourd'hui rafraîchissement toutes les 15 s), pagination de l'historique, cache local des messages, recherche d'un destinataire par pseudo.
+
+---
+
+## Token SOC et trésorerie (à implémenter)
+
+> Chapitre de conception : rien n'est encore codé. Il deviendra une description de l'existant au fur et à mesure de l'implémentation. Les valeurs marquées *provisoire* sont à confirmer avant le déploiement.
+
+### Objectif
+
+Donner à Social sa propre monnaie, **SOC**, achetée en **USDC** à prix fixe et remboursable au même prix. Dans un premier temps, les SOC servent à **mettre un tweet en avant** ; ensuite, à **faire des dons entre utilisateurs**.
+
+```
+            ┌──── USDC ────► achat (mint) ────► SOC ──┬──► mise en avant : 100 % brûlés
+utilisateur ┤                                         │
+            └◄─── USDC ◄─── rachat (burn) ◄──── SOC ──┴──► don (phase 2) : FEE % brûlés, le reste au destinataire
+
+USDC détenu par le contrat = réserve (due aux détenteurs de SOC) + excédent (trésorerie, retirable par l'owner)
+```
+
+L'ETH ne sert plus qu'à payer le gas. Tout ce qui existe déjà reste inchangé et gratuit, à part le gas : s'inscrire, publier, liker, retweeter, envoyer des DM, faire des dons en ETH (`Donations`).
+
+### Principes
+
+- **Chaque SOC est garanti par de l'USDC** : le contrat détient toujours au moins `SOC en circulation × prix` en USDC. N'importe qui peut le vérifier on-chain.
+- **Pas de supply fixe** : les SOC sont créés à l'achat (mint) et détruits au rachat ou à la dépense (burn). Aucun SOC n'existe sans l'USDC correspondant, et aucun n'est distribué gratuitement : créer plusieurs comptes ne rapporte rien.
+- **Prix fixe, sans frais de rachat** : on rachète au prix d'achat.
+- **La trésorerie vit des SOC brûlés** : quand des SOC sont brûlés par une mise en avant ou une commission, l'USDC qui les garantissait reste dans le contrat sans être dû à personne. Cet **excédent** est le seul USDC que l'owner peut retirer.
+- **L'owner ne peut ni créer de SOC ni toucher à la réserve** des utilisateurs.
+- **Aucun coût de fonctionnement pour l'owner** : chaque utilisateur paie son gas, il n'y a ni tour ni tâche automatique à déclencher. Les coûts de l'owner sont hors chaîne (hébergement, RPC).
+
+### Contrat `SocialToken` (SOC)
+
+Un seul contrat est à la fois le token et sa réserve. ERC-20 OpenZeppelin v5 : `ERC20`, `ERC20Burnable`, `ERC20Permit`, `Ownable`, avec `SafeERC20` pour manipuler l'USDC.
+
+| Constante | Valeur | Rôle |
+|---|---|---|
+| Nom / symbole | `Social` / `SOC`, 18 décimales | |
+| `SOC_PRICE` | 1 000 | Prix d'un SOC en unités USDC (6 décimales) : 1 SOC = 0,001 USDC, soit 1 USDC = 1 000 SOC |
+
+| Élément | Contenu |
+|---|---|
+| `usdc` | Adresse du token USDC (`immutable`), passée au constructeur : mock en local, USDC de Circle sur Base Sepolia et Base |
+
+| Fonction | Accès | Description |
+|---|---|---|
+| `buy(usdcAmount)` | Tout le monde | Prélève `usdcAmount` USDC (`safeTransferFrom`, après `approve`) et crée `usdcAmount × 10¹⁸ / SOC_PRICE` SOC pour l'appelant |
+| `buyWithPermit(usdcAmount, deadline, v, r, s)` | Tout le monde | Même chose avec une signature `permit` de l'USDC : une seule transaction |
+| `redeem(socAmount)` | Détenteur | Brûle `socAmount` SOC de l'appelant et lui envoie `socAmount × SOC_PRICE / 10¹⁸` USDC |
+| `reserve()` | Lecture | USDC dû aux détenteurs : `totalSupply × SOC_PRICE / 10¹⁸`, arrondi au supérieur |
+| `surplus()` | Lecture | `usdc.balanceOf(this) − reserve()` : l'excédent de la trésorerie |
+| `withdrawSurplus(to, amount)` | Owner | Envoie `amount` USDC de l'excédent à `to`, adresse choisie à chaque retrait |
+| `burn` / `burnFrom` | Détenteur / approuvé | Brûle des SOC (utilisé par `Boosts`) |
+| `permit(...)` | Tout le monde | Autorisation par signature (EIP-2612) pour dépenser des SOC en une seule transaction |
+
+**Règles d'achat**
+- Montant non nul. Aucune condition d'inscription : n'importe qui peut acheter et racheter, il faut en revanche être inscrit sur Social pour dépenser (mise en avant, don).
+- Calcul exact : 10¹⁸ étant divisible par `SOC_PRICE`, chaque unité d'USDC (un millionième) donne exactement 10¹⁵ unités de SOC (0,001 SOC), sans arrondi.
+- `buyWithPermit` appelle `permit` dans un `try/catch` : si quelqu'un a déjà utilisé la signature (front-running), l'achat continue tant que l'autorisation est en place.
+
+**Règles de rachat**
+- Montant non nul, et donnant au moins 1 unité d'USDC (un millionième d'USDC, soit 0,001 SOC) : un rachat plus petit est refusé.
+- Arrondi en faveur du contrat : l'USDC envoyé est arrondi à l'inférieur, la réserve au supérieur. Les poussières vont à l'excédent, la réserve n'est jamais en déficit.
+- Ordre checks-effects-interactions : les SOC sont brûlés avant l'envoi de l'USDC.
+
+**Règles de la trésorerie**
+- `withdrawSurplus` : seul l'owner, `to` non nul, `amount ≤ surplus()`. Il est impossible de descendre sous la réserve.
+- De l'USDC envoyé directement au contrat, sans passer par `buy`, n'est dû à personne : il compte dans l'excédent.
+- Le contrat n'a pas de fonction `payable` : il refuse l'ETH.
+
+**Événements** : `Bought(buyer indexed, usdcAmount, socAmount)`, `Redeemed(holder indexed, socAmount, usdcAmount)`, `SurplusWithdrawn(to indexed, amount)`.
+
+**Erreurs** : `EmptyPurchase`, `EmptyRedemption`, `RedemptionTooSmall(socAmount)`, `InsufficientSurplus(requested, available)`, `ZeroAddress`. Les échecs de transfert d'USDC remontent par les erreurs de `SafeERC20`.
+
+### Contrat `Boosts` (mise en avant d'un tweet)
+
+On brûle des SOC pour afficher un tweet en haut du fil pendant 24 h.
+
+| Constante | Valeur |
+|---|---|
+| `BOOST_PRICE` | 100 SOC, soit 0,10 USDC |
+| `BOOST_DURATION` | 24 h (*provisoire*) |
+
+| Élément | Contenu |
+|---|---|
+| `token`, `social` | Adresses de `SocialToken` et `Social` (`immutable`) |
+| `boostedUntil` | `postId → timestamp` (public) : fin de la mise en avant |
+
+| Fonction | Accès | Description |
+|---|---|---|
+| `boost(postId)` | Inscrit sur Social | Brûle `BOOST_PRICE` SOC de l'appelant (`burnFrom`, après `approve`) et prolonge la mise en avant |
+| `boostWithPermit(postId, deadline, v, r, s)` | Inscrit sur Social | Même chose avec une signature `permit` du SOC : une seule transaction |
+
+**Règles**
+- Le tweet doit exister et ne pas être masqué. On peut mettre en avant le tweet de quelqu'un d'autre, ou le sien.
+- **100 % des SOC sont brûlés, rien ne va à l'auteur du tweet.** L'USDC qui les garantissait devient de l'excédent : c'est le revenu de la trésorerie.
+- `boostedUntil = max(maintenant, boostedUntil) + BOOST_DURATION` : remettre en avant un tweet déjà en avant prolonge sa durée.
+
+**Événement** : `PostBoosted(postId indexed, by indexed, until)`.
+
+### Dons en SOC (phase 2)
+
+Envoyer des SOC à un autre utilisateur, en prélevant une commission pour la trésorerie.
+
+| Constante | Valeur |
+|---|---|
+| `DONATION_FEE_BPS` | 500, soit 5 % |
+
+- `donate(to, amount)` (et sa variante `permit`) : donateur et destinataire inscrits sur Social, pas de don à soi-même, montant non nul.
+- `amount × DONATION_FEE_BPS / 10 000` SOC sont brûlés (excédent de la trésorerie), le reste est transféré au destinataire. Arrondi de la commission en faveur de la trésorerie.
+- Le destinataire peut garder ses SOC ou les racheter contre de l'USDC.
+- Envoi direct (push) : un transfert d'ERC-20 n'appelle pas le destinataire, rien ne peut bloquer le don.
+- Event `SocDonation(from indexed, to indexed, amount, fee, timestamp)`.
+- Emplacement à trancher : dans `Donations` (redéploiement) ou dans un nouveau contrat.
+
+### Déploiement
+
+- `contracts/mocks/MockUSDC.sol` : ERC-20 à 6 décimales avec `permit` et un `mint` libre, pour les tests et le local.
+- Nouveau module Ignition `ignition/modules/Token.ts`, qui réutilise `SocialModule` : déploie `SocialToken(usdc)` puis `Boosts(token, social)`. L'adresse de l'USDC est un paramètre du module : celle du mock en local, celle de l'USDC de Circle sur Base Sepolia et sur Base (à reprendre de la documentation de Circle au moment du déploiement).
+- Le déployeur devient owner de `SocialToken`. Pour une vraie production, l'owner devrait être un multisig.
+- Le seed local distribue du faux USDC aux comptes de test.
+
+### Front
+
+| Variable | Rôle |
+|---|---|
+| `NEXT_PUBLIC_USDC_ADDRESS` | Adresse du token USDC (mock en local) |
+| `NEXT_PUBLIC_SOC_ADDRESS` | Adresse de `SocialToken` |
+| `NEXT_PUBLIC_BOOSTS_ADDRESS` | Adresse de `Boosts` |
+
+- **Header** : solde en SOC.
+- **Page portefeuille** : soldes USDC et SOC, achat (montant en USDC, équivalent en SOC affiché, via `permit`) et rachat (montant en SOC, équivalent en USDC affiché).
+- **Fil** : les tweets dont `boostedUntil` n'est pas dépassé s'affichent en tête avec un badge « Mis en avant ». Sur chaque tweet, un bouton 🚀 « Mettre en avant (100 SOC) » via `permit` : une signature, puis une transaction.
+- **Trésorerie** (owner seulement) : réserve, excédent et formulaire de retrait.
+
+### Limites connues
+
+- **Réglementation** : un token remboursable à prix fixe en une monnaie officielle (le dollar, via l'USDC) ressemble à un jeton de monnaie électronique au sens de MiCA, ce qui demanderait un agrément pour une vraie mise en production. Sans objet pour un projet de formation, à vérifier sinon.
+- **Deux actifs nécessaires** : de l'USDC pour acheter et de l'ETH pour le gas.
+- **Dépendance à Circle** : Circle peut geler l'USDC d'une adresse. Si l'adresse du contrat était gelée, plus aucun rachat ne serait possible.
+- **La visibilité s'achète** : un utilisateur riche peut garder ses tweets en tête du fil. C'est assumé, comme une publicité, et cela finance la trésorerie.
+- **Clé de l'owner** : si elle est volée, l'attaquant ne peut prendre que l'excédent, jamais la réserve des utilisateurs.
+- **Pourquoi un SOC plutôt que l'USDC directement** : une monnaie propre à l'application avec des prix lisibles, une trésorerie financée par les SOC brûlés, des dons entre utilisateurs sans `approve` d'USDC à chaque fois, et de la place pour les évolutions ci-dessous.
+
+### Idées non retenues pour l'instant
+
+Conception précédente, écrite quand les SOC s'achetaient en ETH : à revoir avant toute reprise (montants en USDC, articulation avec la trésorerie).
+
+#### Cagnotte hebdomadaire et votes payants (contrat `Contest`)
+
+Le contrat vend les SOC, enregistre les votes et répartit l'ETH. Le temps est découpé en **tours** d'une semaine.
+
+| Constante | Valeur | Rôle |
+|---|---|---|
+| `SOC_PER_ETH` | 10 000 | Prix fixe : 1 SOC = 0,0001 ETH |
+| `ROUND_DURATION` | 7 jours | Durée d'un tour |
+
+| Élément | Contenu |
+|---|---|
+| `token`, `social` | Adresses de `SocialToken` et `Social` (`immutable`) |
+| `start` | Timestamp du déploiement : le tour `n` va de `start + n × 7 j` à `start + (n + 1) × 7 j` |
+| `pools` | `round → ETH` (public) : cagnotte du tour |
+| `votes` | `round → postId → SOC reçus` (public) |
+| `totalVotes` | `round → SOC dépensés en votes sur le tour` (public) |
+| `claimed` | `round → postId → bool` (public) : part déjà retirée |
+
+| Fonction | Accès | Description |
+|---|---|---|
+| `currentRound()` | Lecture | Numéro du tour en cours |
+| `buyTokens()` (`payable`) | Tout le monde | Crée `msg.value × SOC_PER_ETH` SOC pour l'appelant, ajoute `msg.value` à la cagnotte du tour en cours |
+| `fund()` (`payable`) | Tout le monde | Ajoute `msg.value` à la cagnotte du tour en cours, sans recevoir de SOC |
+| `vote(postId, amount)` | Inscrit sur Social | Brûle `amount` SOC de l'appelant (`burnFrom`, après `approve`) et les ajoute au score du post pour le tour en cours |
+| `voteWithPermit(postId, amount, deadline, v, r, s)` | Inscrit sur Social | Même chose avec une signature `permit` : une seule transaction |
+| `claimable(round, postId)` | Lecture | Part d'ETH du post sur ce tour, 0 si déjà retirée ou tour pas terminé |
+| `claim(round, postId)` | Auteur du post | Envoie à l'auteur la part d'ETH de son post |
+| `rollover(round)` | Tout le monde | Reporte la cagnotte d'un tour terminé sans aucun vote sur le tour en cours |
+
+**Règles d'achat**
+- Montant non nul. Aucune condition d'inscription : n'importe qui peut acheter, il faut en revanche être inscrit pour dépenser.
+- L'ETH reste dans `Contest`, affecté à la cagnotte du tour en cours.
+- Pour amorcer un tour, n'importe qui peut aussi l'alimenter sans recevoir de SOC, via `fund()` (`payable`).
+
+**Règles de vote**
+- Montant non nul. Le post doit exister et ne pas être masqué. On ne vote pas pour son propre post.
+- Pas de limite : on peut voter plusieurs fois, pour plusieurs posts, avec n'importe quel montant. Un vote ne s'annule pas, les SOC sont brûlés.
+- Tout post peut recevoir des votes, quelle que soit sa date : Social ne stocke pas la date d'un post, seul l'event `PostCreated` la contient.
+
+**Règles de retrait (pattern pull)**
+- Possible une fois le tour terminé, une seule fois par post et par tour.
+- Part du post = `pools[round] × votes[round][postId] / totalVotes[round]`. L'arrondi de la division laisse quelques wei dans le contrat.
+- Seul l'auteur du post, lu dans `social.getPost(id)` au moment du retrait, peut retirer. Un post masqué après avoir reçu des votes garde sa part : le masquage modère le contenu, pas les gains déjà acquis.
+- Ordre checks-effects-interactions : `claimed` passe à `true` avant l'envoi de l'ETH. Si l'envoi échoue, la transaction revert et l'auteur pourra réessayer.
+- **Pourquoi pull et pas push** (contrairement à `Donations`) : un tour compte plusieurs gagnants. Un envoi automatique à tous ferait échouer toute la distribution dès qu'un seul refuse l'ETH. Ici, chacun ne bloque que sa propre part.
+
+**Tour sans vote** : sa cagnotte ne peut revenir à personne. `rollover(round)` la reporte sur le tour en cours, une seule fois.
+
+**Événements** : `TokensBought(buyer indexed, ethAmount, socAmount, round indexed)`, `PoolFunded(from indexed, amount, round indexed)`, `Voted(round indexed, postId indexed, voter indexed, amount)`, `Claimed(round indexed, postId indexed, author indexed, amount)`, `RolledOver(fromRound indexed, toRound indexed, amount)`.
+
+**Erreurs** : `NotRegistered(user)`, `EmptyPurchase`, `EmptyVote`, `CannotVoteForOwnPost`, `PostHidden(id)`, `RoundNotOver(round)`, `NotPostAuthor(id, caller)`, `AlreadyClaimed(round, id)`, `NothingToClaim(round, id)`, `RoundHasVotes(round)`, `TransferFailed(to, amount)`.
+
+#### Filtre anti-inconnus dans `DM`
+
+Chaque utilisateur peut activer un filtre : les inconnus doivent alors payer `CONTACT_FEE` (1 SOC) pour lui envoyer un premier message, et ces SOC lui sont **versés**.
+
+- Opt-in : `setContactFilter(bool)`. Sans filtre, rien ne change, écrire reste gratuit.
+- Le paiement n'est demandé qu'au premier message. Ensuite, ou dès que le destinataire vous a écrit, la conversation est gratuite dans les deux sens : mapping `canWrite[from][to]`.
+- Les SOC sont transférés, pas créés : multiplier les comptes pour s'envoyer des messages ne fait que déplacer ses propres SOC.
+- Cette évolution impose de redéployer `DM`.
