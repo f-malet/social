@@ -4,6 +4,7 @@ import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
+import "@openzeppelin/contracts/token/ERC20/extensions/IERC20Permit.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/math/Math.sol";
 
@@ -38,13 +39,15 @@ contract SocialToken is ERC20, ERC20Burnable, ERC20Permit, Ownable {
   }
 
   function buy(uint usdcAmount) external {
-    if (usdcAmount == 0) {
-      revert EmptyPurchase();
-    }
-    uint socAmount = (usdcAmount * 1e18) / SOC_PRICE;
-    _mint(msg.sender, socAmount);
-    emit Bought(msg.sender, usdcAmount, socAmount);
-    usdc.safeTransferFrom(msg.sender, address(this), usdcAmount);
+    _buy(usdcAmount);
+  }
+
+  // One transaction instead of approve + buy. The permit is in a try/catch: if someone
+  // front-ran it with the same signature, the allowance is already set and the purchase
+  // goes on; if there is no allowance at all, safeTransferFrom reverts.
+  function buyWithPermit(uint usdcAmount, uint deadline, uint8 v, bytes32 r, bytes32 s) external {
+    try IERC20Permit(address(usdc)).permit(msg.sender, address(this), usdcAmount, deadline, v, r, s) {} catch {}
+    _buy(usdcAmount);
   }
 
   // Rounded down: the dust of a partial USDC unit stays in the contract.
@@ -84,5 +87,15 @@ contract SocialToken is ERC20, ERC20Burnable, ERC20Permit, Ownable {
     uint balance = usdc.balanceOf(address(this));
     uint owed = reserve();
     return balance > owed ? balance - owed : 0;
+  }
+
+  function _buy(uint usdcAmount) private {
+    if (usdcAmount == 0) {
+      revert EmptyPurchase();
+    }
+    uint socAmount = (usdcAmount * 1e18) / SOC_PRICE;
+    _mint(msg.sender, socAmount);
+    emit Bought(msg.sender, usdcAmount, socAmount);
+    usdc.safeTransferFrom(msg.sender, address(this), usdcAmount);
   }
 }

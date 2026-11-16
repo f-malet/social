@@ -16,6 +16,37 @@ async function deployFixture() {
   return { usdc, token, owner, alice, bob };
 }
 
+// EIP-2612 signature letting `spender` take `value` USDC from `owner`, as a wallet would sign it.
+async function signUsdcPermit(
+  usdc: Awaited<ReturnType<typeof deployFixture>>["usdc"],
+  owner: Awaited<ReturnType<typeof ethers.getSigners>>[number],
+  spender: string,
+  value: bigint,
+  deadline: bigint,
+) {
+  const { chainId } = await ethers.provider.getNetwork();
+  const domain = { name: await usdc.name(), version: "1", chainId, verifyingContract: await usdc.getAddress() };
+  const types = {
+    Permit: [
+      { name: "owner", type: "address" },
+      { name: "spender", type: "address" },
+      { name: "value", type: "uint256" },
+      { name: "nonce", type: "uint256" },
+      { name: "deadline", type: "uint256" },
+    ],
+  };
+  const message = { owner: owner.address, spender, value, nonce: await usdc.nonces(owner.address), deadline };
+  return ethers.Signature.from(await owner.signTypedData(domain, types, message));
+}
+
+// Bob holds 100 USDC but has approved nothing: he can only buy with a permit.
+async function permitFixture() {
+  const context = await deployFixture();
+  await context.usdc.mint(context.bob.address, 100n * ONE_USDC);
+  const deadline = BigInt((await networkHelpers.time.latest()) + 3600);
+  return { ...context, deadline };
+}
+
 // Alice holds 100 USDC and lets the token contract spend them.
 async function fundedFixture() {
   const context = await deployFixture();
@@ -146,6 +177,76 @@ describe("SocialToken", function () {
           [alice, token],
           [-5n * ONE_USDC, 5n * ONE_USDC],
         );
+      });
+    });
+  });
+
+  describe("buyWithPermit", function () {
+    describe("checks", function () {
+      it("Should revert when the purchase is empty", async function () {
+        const { usdc, token, bob, deadline } = await networkHelpers.loadFixture(permitFixture);
+        const signature = await signUsdcPermit(usdc, bob, await token.getAddress(), 0n, deadline);
+
+        await expect(
+          token.connect(bob).buyWithPermit(0, deadline, signature.v, signature.r, signature.s),
+        ).to.be.revertedWithCustomError(token, "EmptyPurchase");
+      });
+
+      it("Should revert when the signature is for another amount and nothing is approved", async function () {
+        const { usdc, token, bob, deadline } = await networkHelpers.loadFixture(permitFixture);
+        const signature = await signUsdcPermit(usdc, bob, await token.getAddress(), ONE_USDC, deadline);
+
+        await expect(
+          token.connect(bob).buyWithPermit(2n * ONE_USDC, deadline, signature.v, signature.r, signature.s),
+        ).to.be.revertedWithCustomError(usdc, "ERC20InsufficientAllowance");
+      });
+
+      it("Should revert when the signature has expired and nothing is approved", async function () {
+        const { usdc, token, bob } = await networkHelpers.loadFixture(permitFixture);
+        const deadline = BigInt(await networkHelpers.time.latest());
+        const signature = await signUsdcPermit(usdc, bob, await token.getAddress(), ONE_USDC, deadline);
+        await networkHelpers.time.increase(60);
+
+        await expect(
+          token.connect(bob).buyWithPermit(ONE_USDC, deadline, signature.v, signature.r, signature.s),
+        ).to.be.revertedWithCustomError(usdc, "ERC20InsufficientAllowance");
+      });
+    });
+
+    describe("effects", function () {
+      it("Should mint the SOC without any prior approve", async function () {
+        const { usdc, token, bob, deadline } = await networkHelpers.loadFixture(permitFixture);
+        const signature = await signUsdcPermit(usdc, bob, await token.getAddress(), 2n * ONE_USDC, deadline);
+
+        await expect(token.connect(bob).buyWithPermit(2n * ONE_USDC, deadline, signature.v, signature.r, signature.s))
+          .to.emit(token, "Bought")
+          .withArgs(bob.address, 2n * ONE_USDC, 2n * SOC_PER_USDC);
+        expect(await token.balanceOf(bob.address)).to.equal(2n * SOC_PER_USDC);
+      });
+
+      it("Should still buy when someone already used the signature (front-running)", async function () {
+        const { usdc, token, alice, bob, deadline } = await networkHelpers.loadFixture(permitFixture);
+        const tokenAddress = await token.getAddress();
+        const signature = await signUsdcPermit(usdc, bob, tokenAddress, ONE_USDC, deadline);
+        // Alice copies bob's pending signature and submits the permit herself first.
+        await usdc
+          .connect(alice)
+          .permit(bob.address, tokenAddress, ONE_USDC, deadline, signature.v, signature.r, signature.s);
+
+        await token.connect(bob).buyWithPermit(ONE_USDC, deadline, signature.v, signature.r, signature.s);
+
+        expect(await token.balanceOf(bob.address)).to.equal(SOC_PER_USDC);
+      });
+    });
+
+    describe("interactions", function () {
+      it("Should move the USDC from the buyer to the contract", async function () {
+        const { usdc, token, bob, deadline } = await networkHelpers.loadFixture(permitFixture);
+        const signature = await signUsdcPermit(usdc, bob, await token.getAddress(), 3n * ONE_USDC, deadline);
+
+        await expect(
+          token.connect(bob).buyWithPermit(3n * ONE_USDC, deadline, signature.v, signature.r, signature.s),
+        ).to.changeTokenBalances(ethers, usdc, [bob, token], [-3n * ONE_USDC, 3n * ONE_USDC]);
       });
     });
   });
