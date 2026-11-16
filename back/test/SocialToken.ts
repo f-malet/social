@@ -31,6 +31,13 @@ async function boughtFixture() {
   return context;
 }
 
+// Alice burned 2,000 of her SOC: the 2 USDC backing them are now surplus.
+async function surplusFixture() {
+  const context = await boughtFixture();
+  await context.token.connect(context.alice).burn(2n * SOC_PER_USDC);
+  return context;
+}
+
 describe("SocialToken", function () {
   describe("deployment", function () {
     describe("checks", function () {
@@ -58,6 +65,12 @@ describe("SocialToken", function () {
 
         expect(await token.usdc()).to.equal(await usdc.getAddress());
         expect(await token.SOC_PRICE()).to.equal(1_000n);
+      });
+
+      it("Should make the deployer the owner", async function () {
+        const { token, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        expect(await token.owner()).to.equal(owner.address);
       });
 
       it("Should start with no SOC", async function () {
@@ -217,6 +230,125 @@ describe("SocialToken", function () {
         expect(await usdc.balanceOf(alice.address)).to.equal(100n * ONE_USDC);
         expect(await usdc.balanceOf(await token.getAddress())).to.equal(0n);
         expect(await token.totalSupply()).to.equal(0n);
+      });
+    });
+  });
+
+  describe("reserve and surplus", function () {
+    it("Should start with no reserve and no surplus", async function () {
+      const { token } = await networkHelpers.loadFixture(deployFixture);
+
+      expect(await token.reserve()).to.equal(0n);
+      expect(await token.surplus()).to.equal(0n);
+    });
+
+    it("Should reserve all the USDC paid for the SOC in circulation", async function () {
+      const { token } = await networkHelpers.loadFixture(boughtFixture);
+
+      expect(await token.reserve()).to.equal(10n * ONE_USDC);
+      expect(await token.surplus()).to.equal(0n);
+    });
+
+    it("Should turn the USDC backing burned SOC into surplus", async function () {
+      const { token } = await networkHelpers.loadFixture(surplusFixture);
+
+      expect(await token.reserve()).to.equal(8n * ONE_USDC);
+      expect(await token.surplus()).to.equal(2n * ONE_USDC);
+    });
+
+    it("Should count USDC sent directly to the contract as surplus", async function () {
+      const { usdc, token, alice } = await networkHelpers.loadFixture(boughtFixture);
+
+      await usdc.connect(alice).transfer(await token.getAddress(), 3n * ONE_USDC);
+
+      expect(await token.surplus()).to.equal(3n * ONE_USDC);
+    });
+
+    it("Should round the reserve up, so redemption dust is never surplus", async function () {
+      const { token, alice } = await networkHelpers.loadFixture(boughtFixture);
+      // Redeeming 1.5 USDC units of SOC pays 1 unit; the half unit left behind still backs nobody,
+      // but the reserve rounds up to cover the half unit of SOC still in circulation.
+      await token.connect(alice).redeem(SOC_PER_USDC_UNIT + SOC_PER_USDC_UNIT / 2n);
+
+      expect(await token.reserve()).to.equal(10n * ONE_USDC - 1n);
+      expect(await token.surplus()).to.equal(0n);
+    });
+  });
+
+  describe("withdrawSurplus", function () {
+    describe("checks", function () {
+      it("Should revert when the caller is not the owner", async function () {
+        const { token, alice } = await networkHelpers.loadFixture(surplusFixture);
+
+        await expect(token.connect(alice).withdrawSurplus(alice.address, ONE_USDC))
+          .to.be.revertedWithCustomError(token, "OwnableUnauthorizedAccount")
+          .withArgs(alice.address);
+      });
+
+      it("Should revert when the recipient is the zero address", async function () {
+        const { token, owner } = await networkHelpers.loadFixture(surplusFixture);
+
+        await expect(
+          token.connect(owner).withdrawSurplus(ethers.ZeroAddress, ONE_USDC),
+        ).to.be.revertedWithCustomError(token, "ZeroAddress");
+      });
+
+      it("Should revert when the amount is more than the surplus", async function () {
+        const { token, owner } = await networkHelpers.loadFixture(surplusFixture);
+
+        await expect(token.connect(owner).withdrawSurplus(owner.address, 2n * ONE_USDC + 1n))
+          .to.be.revertedWithCustomError(token, "InsufficientSurplus")
+          .withArgs(2n * ONE_USDC + 1n, 2n * ONE_USDC);
+      });
+
+      it("Should revert when there is no surplus, whatever the reserve", async function () {
+        const { token, owner } = await networkHelpers.loadFixture(boughtFixture);
+
+        await expect(token.connect(owner).withdrawSurplus(owner.address, 1n))
+          .to.be.revertedWithCustomError(token, "InsufficientSurplus")
+          .withArgs(1n, 0n);
+      });
+    });
+
+    describe("effects", function () {
+      it("Should emit SurplusWithdrawn with the recipient and the amount", async function () {
+        const { token, owner, bob } = await networkHelpers.loadFixture(surplusFixture);
+
+        await expect(token.connect(owner).withdrawSurplus(bob.address, ONE_USDC))
+          .to.emit(token, "SurplusWithdrawn")
+          .withArgs(bob.address, ONE_USDC);
+      });
+
+      it("Should lower the surplus but not the reserve", async function () {
+        const { token, owner, bob } = await networkHelpers.loadFixture(surplusFixture);
+
+        await token.connect(owner).withdrawSurplus(bob.address, ONE_USDC);
+
+        expect(await token.surplus()).to.equal(ONE_USDC);
+        expect(await token.reserve()).to.equal(8n * ONE_USDC);
+      });
+    });
+
+    describe("interactions", function () {
+      it("Should send the USDC to the chosen address", async function () {
+        const { usdc, token, owner, bob } = await networkHelpers.loadFixture(surplusFixture);
+
+        await expect(token.connect(owner).withdrawSurplus(bob.address, 2n * ONE_USDC)).to.changeTokenBalances(
+          ethers,
+          usdc,
+          [token, bob],
+          [-2n * ONE_USDC, 2n * ONE_USDC],
+        );
+      });
+
+      it("Should still let holders redeem all their SOC after the whole surplus is withdrawn", async function () {
+        const { usdc, token, owner, alice } = await networkHelpers.loadFixture(surplusFixture);
+        await token.connect(owner).withdrawSurplus(owner.address, 2n * ONE_USDC);
+
+        await token.connect(alice).redeem(8n * SOC_PER_USDC);
+
+        expect(await usdc.balanceOf(alice.address)).to.equal(98n * ONE_USDC);
+        expect(await usdc.balanceOf(await token.getAddress())).to.equal(0n);
       });
     });
   });
