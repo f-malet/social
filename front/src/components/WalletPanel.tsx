@@ -1,11 +1,10 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { hardhat } from "@reown/appkit/networks";
-import { useEffect, useRef } from "react";
-import type { Hash } from "viem";
-import { useAccount, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
+import { useAccount, useWriteContract } from "wagmi";
+import { BuySocForm } from "@/components/BuySocForm";
 import { usdcContract } from "@/config/usdcContract";
+import { useRefreshBalancesAfter } from "@/hooks/useRefreshBalancesAfter";
 import { useSocBalances } from "@/hooks/useSocBalances";
 import { formatTokenAmount } from "@/lib/formatTokenAmount";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
@@ -19,20 +18,8 @@ const TEST_USDC_AMOUNT = 100_000_000n;
 // Local chain only: MockUSDC lets anyone mint. Circle's USDC has its own faucet.
 function TestUsdcButton() {
   const { address } = useAccount();
-  const queryClient = useQueryClient();
-  const { queryKey } = useSocBalances();
   const { mutate, data: hash, isPending, error } = useWriteContract();
-  const receipt = useWaitForTransactionReceipt({ hash });
-  // The balances' queryKey is a new array on each render: without this, the effect
-  // would refresh the balances again after every refresh.
-  const refreshedHash = useRef<Hash | undefined>(undefined);
-
-  useEffect(() => {
-    if (receipt.isSuccess && hash !== refreshedHash.current) {
-      refreshedHash.current = hash;
-      queryClient.invalidateQueries({ queryKey });
-    }
-  }, [receipt.isSuccess, hash, queryClient, queryKey]);
+  const receipt = useRefreshBalancesAfter(hash);
 
   if (!address) {
     return null;
@@ -83,6 +70,7 @@ export function WalletPanel() {
         </dl>
       )}
       <p className="text-sm text-zinc-500">1 SOC = 0,001 USDC (1 USDC = 1 000 SOC).</p>
+      <BuySocForm />
       {chainId === hardhat.id ? (
         <TestUsdcButton />
       ) : (

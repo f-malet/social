@@ -26,6 +26,10 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   EmptyDonation: "Le don doit être supérieur à 0.",
   CannotDonateToSelf: "Tu ne peux pas te faire un don à toi-même.",
   DonationTransferFailed: "Le destinataire a refusé le don.",
+  EmptyPurchase: "Le montant doit être supérieur à 0.",
+  ERC20InsufficientBalance: "Solde insuffisant.",
+  ERC20InsufficientAllowance:
+    "Autorisation refusée par le contrat USDC (signature invalide ou expirée).",
 };
 
 export function getContractErrorMessage(error: Error): string {
