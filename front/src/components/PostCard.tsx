@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { FeedPost } from "@/types/FeedPost";
+import { BoostButton } from "@/components/BoostButton";
 import { MessageAuthorLink } from "@/components/MessageAuthorLink";
 import { RepostButton } from "@/components/RepostButton";
 import { VoteButtons } from "@/components/VoteButtons";
@@ -57,6 +58,7 @@ export function PostCard({ post }: { post: FeedPost }) {
         <footer className="mt-3 flex flex-wrap items-start gap-2">
           <VoteButtons post={post} />
           <RepostButton post={post} />
+          <BoostButton post={post} />
         </footer>
       )}
     </article>

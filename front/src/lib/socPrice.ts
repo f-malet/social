@@ -12,3 +12,6 @@ export function usdcToSoc(usdc: bigint): bigint {
 export function socToUsdc(soc: bigint): bigint {
   return (soc * SOC_PRICE) / ONE_SOC;
 }
+
+// Same as Boosts.BOOST_PRICE: 100 SOC to put a tweet forward for 24 hours.
+export const BOOST_PRICE = 100n * ONE_SOC;

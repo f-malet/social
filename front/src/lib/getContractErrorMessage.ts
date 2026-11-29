@@ -29,6 +29,7 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   EmptyPurchase: "Le montant doit être supérieur à 0.",
   EmptyRedemption: "Le montant doit être supérieur à 0.",
   RedemptionTooSmall: "Montant trop petit pour être converti en USDC.",
+  CannotBoostHiddenPost: "Ce post a été masqué, il ne peut plus être mis en avant.",
   ERC20InsufficientBalance: "Solde insuffisant.",
   ERC20InsufficientAllowance:
     "Autorisation refusée par le contrat USDC (signature invalide ou expirée).",

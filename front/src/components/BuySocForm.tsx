@@ -2,18 +2,15 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { parseSignature } from "viem";
-import type { PublicClient } from "viem";
-import { useAccount, usePublicClient, useSignTypedData, useWriteContract } from "wagmi";
+import { useAccount, useWriteContract } from "wagmi";
 import { socialTokenContract } from "@/config/socialTokenContract";
 import { usdcContract } from "@/config/usdcContract";
-import { usePermitDomain } from "@/hooks/usePermitDomain";
 import { useRefreshBalancesAfter } from "@/hooks/useRefreshBalancesAfter";
+import { useSignPermit } from "@/hooks/useSignPermit";
 import { useSocBalances } from "@/hooks/useSocBalances";
 import { formatTokenAmount } from "@/lib/formatTokenAmount";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { parseTokenAmount } from "@/lib/parseTokenAmount";
-import { buildPermitTypedData, PERMIT_VALIDITY_SECONDS } from "@/lib/permit";
 import { usdcToSoc } from "@/lib/socPrice";
 
 const USDC_DECIMALS = 6;
@@ -25,11 +22,9 @@ export function BuySocForm() {
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<Error | null>(null);
   const [boughtSoc, setBoughtSoc] = useState<bigint | null>(null);
-  const { address, chainId } = useAccount();
-  const publicClient = usePublicClient({ chainId: usdcContract.chainId });
+  const { chainId } = useAccount();
   const { usdc } = useSocBalances();
-  const { domain } = usePermitDomain(usdcContract);
-  const { mutateAsync: signTypedData } = useSignTypedData();
+  const { signPermit, isReady } = useSignPermit(usdcContract);
   const { mutateAsync: writeContract, data: hash } = useWriteContract();
   const receipt = useRefreshBalancesAfter(hash);
 
@@ -38,9 +33,8 @@ export function BuySocForm() {
   const isOverBalance = amount !== null && usdc !== undefined && amount > usdc;
   const isBusy = step !== "idle" || receipt.isLoading;
   const canBuy =
-    address !== undefined &&
+    isReady &&
     chainId === usdcContract.chainId &&
-    domain !== undefined &&
     amount !== null &&
     !isOverBalance &&
     !isBusy;
@@ -53,36 +47,14 @@ export function BuySocForm() {
     setError(null);
     setBoughtSoc(null);
     try {
-      const client = publicClient as PublicClient;
-      // Read at click time, so the nonce and the deadline are up to date. The chain's
-      // time, not the computer's: the local node's clock may have been moved forward.
-      const nonce = await client.readContract({
-        ...usdcContract,
-        functionName: "nonces",
-        args: [address],
-      });
-      const latestBlock = await client.getBlock();
-      const deadline = latestBlock.timestamp + PERMIT_VALIDITY_SECONDS;
-
       setStep("signing");
-      const signature = await signTypedData(
-        buildPermitTypedData({
-          domain,
-          owner: address,
-          spender: socialTokenContract.address,
-          value: amount,
-          nonce,
-          deadline,
-        }),
-      );
-      // The contract takes the signature in its three parts.
-      const { v, r, s, yParity } = parseSignature(signature);
+      const { deadline, v, r, s } = await signPermit(socialTokenContract.address, amount);
 
       setStep("sending");
       await writeContract({
         ...socialTokenContract,
         functionName: "buyWithPermit",
-        args: [amount, deadline, Number(v ?? BigInt(yParity) + 27n), r, s],
+        args: [amount, deadline, v, r, s],
       });
       setAmountText("");
       setBoughtSoc(socAmount);
