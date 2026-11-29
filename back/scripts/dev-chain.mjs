@@ -1,4 +1,5 @@
-// Starts a local Hardhat node, deploys Social, DM and Donations on it, and keeps the node running.
+// Starts a local Hardhat node, deploys every contract on it (ignition/modules/Local.ts),
+// and keeps the node running.
 // Usage: npm run chain            (node + deploy)
 //        npm run chain -- --seed  (node + deploy + scripts/seed-local.ts)
 import { spawn } from "node:child_process";
@@ -69,34 +70,27 @@ try {
   await runHardhat([
     "ignition",
     "deploy",
-    "ignition/modules/DM.ts",
+    "ignition/modules/Local.ts",
     "--network",
     "localhost",
     "--reset",
   ]);
-  // A second deployment, so that Donations comes after DM and their addresses stay fixed.
-  // Ignition reuses the Social already deployed by the DM module.
-  await runHardhat([
-    "ignition",
-    "deploy",
-    "ignition/modules/Donations.ts",
-    "--network",
-    "localhost",
-  ]);
-
-  const addresses = JSON.parse(readFileSync(DEPLOYED_ADDRESSES, "utf8"));
-  const socialAddress = addresses["SocialModule#Social"];
 
   if (shouldSeed) {
-    await runHardhat(["run", "scripts/seed-local.ts"], { SOCIAL_ADDRESS: socialAddress });
+    await runHardhat(["run", "scripts/seed-local.ts"]);
   }
+
+  const addresses = JSON.parse(readFileSync(DEPLOYED_ADDRESSES, "utf8"));
 
   console.log(`
 Local chain ready (Ctrl+C to stop):
-  Social      ${socialAddress}
-  DM          ${addresses["DMModule#DM"]}
-  Donations   ${addresses["DonationsModule#Donations"]}
-These must match NEXT_PUBLIC_SOCIAL_ADDRESS, NEXT_PUBLIC_DM_ADDRESS and NEXT_PUBLIC_DONATIONS_ADDRESS in front/.env.local.
+  Social       ${addresses["SocialModule#Social"]}
+  DM           ${addresses["DMModule#DM"]}
+  Donations    ${addresses["DonationsModule#Donations"]}
+  MockUSDC     ${addresses["LocalModule#MockUSDC"]}
+  SocialToken  ${addresses["LocalModule#SocialToken"]}
+  Boosts       ${addresses["LocalModule#Boosts"]}
+These must match the NEXT_PUBLIC_..._ADDRESS variables in front/.env.local.
 After a restart, clear the activity data in MetaMask (stale nonces).
 `);
 } catch (error) {

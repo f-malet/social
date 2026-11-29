@@ -63,13 +63,13 @@ console.log(
   `Seeded ${authors.length} authors, ${posts.length} posts and ${reposts.length} reposts`,
 );
 
-// SOC and boosts, only when MockUSDC and TokenModule were deployed too.
-const usdcAddress = addresses["MockUSDCModule#MockUSDC"];
-const tokenAddress = addresses["TokenModule#SocialToken"];
-const boostsAddress = addresses["TokenModule#Boosts"];
+// SOC and boosts, only when the chain was deployed with ignition/modules/Local.ts.
+const usdcAddress = addresses["LocalModule#MockUSDC"];
+const tokenAddress = addresses["LocalModule#SocialToken"];
+const boostsAddress = addresses["LocalModule#Boosts"];
 
 if (!usdcAddress || !tokenAddress || !boostsAddress) {
-  console.log("MockUSDC, SocialToken or Boosts not deployed: SOC seeding skipped");
+  console.log("MockUSDC, SocialToken or Boosts not deployed (deploy ignition/modules/Local.ts): SOC seeding skipped");
 } else {
   const usdc = await ethers.getContractAt("MockUSDC", usdcAddress);
   const token = await ethers.getContractAt("SocialToken", tokenAddress);
