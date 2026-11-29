@@ -359,23 +359,36 @@ On brûle des SOC pour afficher un tweet en haut du fil pendant 24 h.
 |---|---|
 | `BOOST_PRICE` | 100 SOC, soit 0,10 USDC |
 | `BOOST_DURATION` | 24 h (*provisoire*) |
+| `MAX_SCAN` | 100 : entrées examinées au plus par `getActiveBoosts` |
 
 | Élément | Contenu |
 |---|---|
 | `token`, `social` | Adresses de `SocialToken` et `Social` (`immutable`) |
 | `boostedUntil` | `postId → timestamp` (public) : fin de la mise en avant |
+| `boosts` | Tableau de `Boost { uint64 postId; uint64 until }` (un seul slot par entrée) : une entrée par mise en avant, jamais supprimée |
 
 | Fonction | Accès | Description |
 |---|---|---|
 | `boost(postId)` | Inscrit sur Social | Brûle `BOOST_PRICE` SOC de l'appelant (`burnFrom`, après `approve`) et prolonge la mise en avant |
-| `boostWithPermit(postId, deadline, v, r, s)` | Inscrit sur Social | Même chose avec une signature `permit` du SOC : une seule transaction |
+| `boostWithPermit(postId, deadline, v, r, s)` | Inscrit sur Social | Même chose avec une signature `permit` du SOC : une seule transaction (`permit` dans un `try/catch`, contre le front-running) |
+| `getActiveBoosts(max)` | Lecture | Les mises en avant encore actives, de la plus récente à la plus ancienne, `max` au plus |
 
 **Règles**
 - Le tweet doit exister et ne pas être masqué. On peut mettre en avant le tweet de quelqu'un d'autre, ou le sien.
 - **100 % des SOC sont brûlés, rien ne va à l'auteur du tweet.** L'USDC qui les garantissait devient de l'excédent : c'est le revenu de la trésorerie.
 - `boostedUntil = max(maintenant, boostedUntil) + BOOST_DURATION` : remettre en avant un tweet déjà en avant prolonge sa durée.
+- Ordre checks-effects-interactions : `boostedUntil`, la nouvelle entrée de `boosts` et l'event sont écrits avant `burnFrom`. Sans autorisation ou sans 100 SOC, `burnFrom` revert et tout est annulé.
+
+**Lecture des mises en avant actives**
+- Un `mapping` ne se parcourt pas : le tableau `boosts` permet à `getActiveBoosts` de lister les tweets en avant, sans que le front ait à lire les events.
+- Parcours depuis la fin du tableau (les plus récentes). Une entrée est gardée si elle n'a pas expiré (`until > block.timestamp`) et si c'est la dernière de son tweet (`until == boostedUntil[postId]`) : un tweet prolongé n'apparaît qu'une fois.
+- La boucle s'arrête à `max` résultats ou après `MAX_SCAN` entrées : son coût ne grandit pas avec l'historique. Si plus de 100 mises en avant ont eu lieu depuis, une mise en avant plus ancienne mais encore active n'est plus vue ; sans importance pour afficher les 3 premières.
+- Un tweet masqué après sa mise en avant reste listé : le front, qui lit chaque tweet dans `Social`, l'écarte.
+- Gas mesuré : `boost` ~101 000 (~135 000 pour la première entrée du tableau), `boostWithPermit` ~160 000.
 
 **Événement** : `PostBoosted(postId indexed, by indexed, until)`.
+
+**Erreurs** : `NotRegistered(user)`, `PostNotFound(id)`, `CannotBoostHiddenPost(id)`. Autorisation ou solde insuffisants : erreurs `ERC20InsufficientAllowance` / `ERC20InsufficientBalance` du SOC.
 
 ### Dons en SOC (phase 2)
 
@@ -409,7 +422,7 @@ Envoyer des SOC à un autre utilisateur, en prélevant une commission pour la tr
 
 - **Header** : solde en SOC.
 - **Page portefeuille** : soldes USDC et SOC, achat (montant en USDC, équivalent en SOC affiché, via `permit`) et rachat (montant en SOC, équivalent en USDC affiché).
-- **Fil** : les tweets dont `boostedUntil` n'est pas dépassé s'affichent en tête avec un badge « Mis en avant ». Sur chaque tweet, un bouton 🚀 « Mettre en avant (100 SOC) » via `permit` : une signature, puis une transaction.
+- **Fil** : les tweets renvoyés par `getActiveBoosts(3)` (contenu lu dans `Social`, tweets masqués écartés) s'affichent en tête avec un badge « Mis en avant ». Sur chaque tweet, un bouton 🚀 « Mettre en avant (100 SOC) » via `permit` : une signature, puis une transaction.
 - **Trésorerie** (owner seulement) : réserve, excédent et formulaire de retrait.
 
 ### Limites connues
