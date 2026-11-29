@@ -29,4 +29,5 @@
 
 # Snapshot cheatcodes output
 /snapshots
-/ignition/deployments/
+# Local chain only: real networks' deployments (chain-84532, chain-8453) are committed
+/ignition/deployments/chain-31337/

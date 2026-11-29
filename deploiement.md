@@ -1,6 +1,6 @@
-# Mise en production : plan (pas encore réalisé)
+# Mise en production : plan
 
-Notes de la discussion du 2026-11-01. Rien n'est implémenté : c'est la feuille de route pour déployer sur Base Sepolia puis sur Base, tout en gardant le fonctionnement local.
+Notes de la discussion du 2026-11-01, mises à jour le 2026-11-29. C'est la feuille de route pour déployer sur Base Sepolia puis sur Base, tout en gardant le fonctionnement local. L'étape 1 est faite ; la procédure de déploiement des contrats est dans le [README](README.md#déployer-sur-un-vrai-réseau-base-sepolia).
 
 ## Objectif : trois environnements en parallèle
 
@@ -8,7 +8,8 @@ Notes de la discussion du 2026-11-01. Rien n'est implémenté : c'est la feuille
 |---|---|---|---|
 | Chaîne | Hardhat (31337) | Base Sepolia (84532) | Base (8453) |
 | Front | `npm run dev` + `.env.local` | Vercel « Preview » (branche `main` ou `staging`) | Vercel « Production » (branche `production` ou tags) |
-| Contrats | `npm run chain` | `back/ignition/deployments/chain-84532/` | `back/ignition/deployments/chain-8453/` |
+| Contrats | `npm run chain` (`Local.ts`) | `Deploy.ts` → `back/ignition/deployments/chain-84532/` | `Deploy.ts` → `back/ignition/deployments/chain-8453/` |
+| USDC | `MockUSDC` déployé par `Local.ts` | USDC de test de Circle | USDC de Circle |
 
 ## Ce qui bloque aujourd'hui
 
@@ -18,7 +19,7 @@ Notes de la discussion du 2026-11-01. Rien n'est implémenté : c'est la feuille
 
 ## Étapes prévues (un commit par étape)
 
-1. **Réseaux Base dans Hardhat** : `baseSepolia` (84532) et `base` (8453) dans `back/hardhat.config.ts`, `chainType: "op"`, RPC et clé via `configVariable(...)`.
+1. **Réseaux Base dans Hardhat** : fait pour `baseSepolia` (84532) dans `back/hardhat.config.ts`, `chainType: "op"`, RPC et clé via `configVariable(...)`, vérification Basescan via `verify.etherscan`. Module global `Deploy.ts` et paramètres `ignition/parameters/base-sepolia.json`. Reste `base` (8453) et `base.json` pour la prod.
 2. **Chaîne pilotée par l'environnement** : `front/src/config/chain.ts` lit `NEXT_PUBLIC_CHAIN_ID` (et `NEXT_PUBLIC_RPC_URL`, URL du site) ; les configs de contrats et `Web3Provider` s'en servent au lieu de `hardhat`.
 3. **Script `sync-deployments`** (sur le modèle de `sync-abi`) : lit `back/ignition/deployments/chain-*/deployed_addresses.json` et génère un fichier commité, indexé par chainId (adresses + blocs de déploiement). Plus d'adresses à recopier dans les `.env`.
 4. **Lecture des logs par tranches de blocs**. À terme, pour une vraie prod avec du trafic : un indexeur (Ponder, Envio, The Graph).
@@ -26,11 +27,13 @@ Notes de la discussion du 2026-11-01. Rien n'est implémenté : c'est la feuille
 
 ## Déployer les contrats sur Base Sepolia (à faire soi-même)
 
-1. Créer un wallet de déploiement dédié, l'alimenter via un faucet Base Sepolia (Alchemy ou Coinbase).
-2. Stocker les secrets dans le keystore Hardhat 3, jamais en clair :
-   `npx hardhat keystore set BASE_SEPOLIA_RPC_URL` (`https://base-sepolia.g.alchemy.com/v2/<clé>`), idem pour la clé privée.
-3. Déployer et vérifier sur Basescan (clé API Etherscan nécessaire) :
-   `npx hardhat ignition deploy ignition/modules/Social.ts --network baseSepolia --verify`, idem pour `DM.ts` et `Donations.ts`.
+Procédure complète dans le [README](README.md#déployer-sur-un-vrai-réseau-base-sepolia). En résumé :
+
+1. Un wallet dédié au déploiement (il devient l'owner de `SocialToken`), alimenté par un faucet Base Sepolia.
+2. Les secrets dans le keystore Hardhat 3 : `BASE_SEPOLIA_RPC_URL`, `BASE_SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY`.
+3. L'adresse de l'USDC de Circle vérifiée dans `ignition/parameters/base-sepolia.json`.
+4. `npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --parameters ignition/parameters/base-sepolia.json --verify`, jamais avec `--reset`.
+5. Commiter `back/ignition/deployments/chain-84532/`.
 
 ## Hébergement du front : Vercel (décidé)
 

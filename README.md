@@ -2,13 +2,36 @@ stop# social
 
 Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/`, front Next.js (wagmi + Reown AppKit) dans `front/`.
 
-Trois contrats :
+Cinq contrats :
 
 - `Social` : profils, posts, votes, retweets et modération ;
 - `DM` : messagerie privée chiffrée de bout en bout ;
-- `Donations` : dons en ETH d'un auteur à un autre.
+- `Donations` : dons en ETH d'un auteur à un autre ;
+- `SocialToken` : le token SOC, acheté et revendu en USDC à prix fixe (1 SOC = 0,001 USDC) ;
+- `Boosts` : met un tweet en avant pendant 24 h contre 100 SOC brûlés.
 
-`DM` et `Donations` lisent `Social` pour vérifier que l'utilisateur est inscrit, et se déploient donc après lui.
+`DM`, `Donations` et `Boosts` lisent `Social` pour vérifier que l'utilisateur est inscrit, et se déploient donc après lui. `SocialToken` a besoin de l'adresse d'un contrat USDC : un faux USDC (`MockUSDC`) en local, l'USDC de Circle sur Base Sepolia et Base.
+
+## Comment le déploiement est organisé
+
+Les contrats se déploient avec Hardhat Ignition. Chaque contrat a son petit module dans `back/ignition/modules/`, et un module global par environnement les assemble pour tout déployer en une commande :
+
+| Module | Rôle |
+| --- | --- |
+| `Social.ts`, `DM.ts`, `Donations.ts`, `Token.ts`, `MockUSDC.ts` | Un module par brique. `Token.ts` déploie `SocialToken` et `Boosts` et reçoit l'adresse de l'USDC en paramètre (`usdc`). |
+| `Local.ts` | **Chaîne locale.** Déploie tout, `MockUSDC` compris, en une commande. |
+| `Deploy.ts` | **Vrais réseaux** (Base Sepolia, Base). Même module pour tous : seul le fichier de paramètres change, avec l'adresse de l'USDC de Circle sur ce réseau. |
+
+Pourquoi deux modules globaux et pas un seul :
+
+- En local, l'USDC n'existe pas : il faut déployer `MockUSDC` dans la même exécution et donner directement ce contrat à `SocialToken`. Un paramètre Ignition ne peut contenir qu'une valeur connue d'avance, pas un contrat déployé dans la même exécution ; `Local.ts` déclare donc lui-même `SocialToken` et `Boosts`.
+- Sur un vrai réseau, l'USDC existe déjà : `Deploy.ts` réutilise `Token.ts` tel quel, et l'adresse vient du fichier `ignition/parameters/<réseau>.json`.
+
+Ce qu'Ignition fait pour nous :
+
+- **L'ordre** : il déploie chaque contrat après ceux dont il dépend, et passe les adresses aux constructeurs. `Social` n'est déployé qu'une fois, même s'il est utilisé par plusieurs modules.
+- **La reprise** : il note ce qu'il a déployé dans `ignition/deployments/chain-<chainId>/`. Relancer la même commande ne redéploie que ce qui manque (après un échec, ou après l'ajout d'un contrat au module).
+- **Le piège** : un contrat est identifié par son module, par exemple `LocalModule#SocialToken`. Sur un même réseau, toujours déployer avec le même module global, sinon Ignition croit à un nouveau contrat et le redéploie.
 
 ## Lancer le projet en local
 
@@ -27,11 +50,11 @@ Dans un premier terminal, à laisser ouvert :
 
 ```shell
 cd back
-npm run chain        # nœud local + déploiement de Social, DM et Donations
-npm run chain:seed   # idem, puis profils, tweets, votes et retweets de démo (alice, bob, carol)
+npm run chain        # nœud local + déploiement de tous les contrats (ignition/modules/Local.ts)
+npm run chain:seed   # idem, puis données de démo (voir l'étape 2)
 ```
 
-Le script démarre le nœud, déploie les trois contrats, affiche leurs adresses et garde le nœud ouvert (Ctrl+C pour l'arrêter). On passe ensuite directement à l'étape 3.
+Le script démarre le nœud, déploie les six contrats, affiche leurs adresses et garde le nœud ouvert (Ctrl+C pour l'arrêter). On passe ensuite directement à l'étape 3.
 
 Les étapes 1 et 2 ci-dessous font la même chose à la main.
 
@@ -53,21 +76,34 @@ Dans un second terminal :
 ```shell
 cd back
 npx hardhat compile
-npx hardhat ignition deploy ignition/modules/DM.ts --network localhost --reset
-npx hardhat ignition deploy ignition/modules/Donations.ts --network localhost
+npx hardhat ignition deploy ignition/modules/Local.ts --network localhost --reset
 ```
 
-- Le module `DM.ts` déploie `Social` puis `DM`, et `Donations.ts` ajoute `Donations` en réutilisant le même `Social`. Lancés dans cet ordre, sur un nœud neuf, les trois contrats ont toujours les mêmes adresses.
-- Pas de `--reset` sur la seconde commande : il effacerait le déploiement de `Social` et `DM`.
 - Répondre `y` quand Ignition demande de confirmer le déploiement.
-- `--reset` est nécessaire après chaque redémarrage du nœud : sinon Ignition réutilise l'ancien état de `ignition/deployments/chain-31337/` qui ne correspond plus à la chaîne.
-- Les adresses déployées sont affichées en fin de commande et enregistrées dans `ignition/deployments/chain-31337/deployed_addresses.json` (clés `SocialModule#Social`, `DMModule#DM` et `DonationsModule#Donations`).
+- `--reset` efface l'ancien état de `ignition/deployments/chain-31337/` : indispensable après chaque redémarrage du nœud, sinon Ignition croit les contrats déjà déployés sur une chaîne qui a été remise à zéro.
+- Les adresses sont affichées en fin de commande et enregistrées dans `ignition/deployments/chain-31337/deployed_addresses.json`.
+- `Local.ts` impose l'ordre Social, DM, Donations, MockUSDC, SocialToken, Boosts (option `after`). Sur un nœud neuf, les adresses sont donc toujours les mêmes (tableau de l'étape 3).
 
-Optionnel, pour peupler la chaîne avec quelques profils, tweets, votes et retweets (alice, bob, carol) :
+Optionnel, pour peupler la chaîne :
 
 ```shell
-SOCIAL_ADDRESS=<adresse_de_Social> npx hardhat run scripts/seed-local.ts
+npx hardhat run scripts/seed-local.ts
 ```
+
+- Le script lit les adresses dans `deployed_addresses.json` : rien à lui passer.
+- Il crée 3 profils (alice, bob, carol), 12 tweets, des votes, un tweet masqué et 4 retweets.
+- Il donne 1 000 USDC de test à chacun ; alice achète 10 USDC de SOC, bob 5 USDC, puis bob met en avant le tweet n°0 (100 SOC brûlés).
+- Il affiche à la fin les soldes, la réserve et l'excédent de la trésorerie, et les tweets en avant :
+
+```
+alice  990.0 USDC, 10000.0 SOC
+bob    995.0 USDC, 4900.0 SOC
+carol  1000.0 USDC, 0.0 SOC
+Treasury: reserve 14.9 USDC, surplus 0.1 USDC
+Boosted tweets: #0
+```
+
+Il ne se lance qu'une fois par chaîne : la seconde fois, il échoue dès l'inscription d'alice (`AlreadyRegistered`). Pour recommencer, redémarrer le nœud et redéployer.
 
 ### 3. Configurer et lancer le front
 
@@ -90,13 +126,18 @@ NEXT_PUBLIC_DONATIONS_ADDRESS=<adresse_de_Donations>
 NEXT_PUBLIC_DONATIONS_DEPLOY_BLOCK=0
 ```
 
-Sur un nœud fraîchement démarré, les déploiements depuis le compte #0 donnent toujours les mêmes adresses, donc ce fichier n'a en général pas besoin d'être modifié :
+Sur un nœud fraîchement démarré, le déploiement depuis le compte #0 donne toujours les mêmes adresses, donc ce fichier n'a en général pas besoin d'être modifié :
 
 | Contrat | Adresse |
 | --- | --- |
 | `Social` | `0x5FbDB2315678afecb367f032d93F642f64180aa3` |
 | `DM` | `0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512` |
 | `Donations` | `0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0` |
+| `MockUSDC` | `0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9` |
+| `SocialToken` | `0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9` |
+| `Boosts` | `0x5FC8d32690cc91D4c39d9d3abcBD16989F875707` |
+
+Le front n'utilise pas encore `MockUSDC`, `SocialToken` ni `Boosts` : leurs variables seront ajoutées avec les écrans SOC.
 
 Puis lancer le serveur de dev :
 
@@ -126,13 +167,62 @@ Dans MetaMask :
 | Terminal | Dossier | Commande |
 | --- | --- | --- |
 | 1 | `back/` | `npx hardhat node` |
-| 2 | `back/` | `npx hardhat ignition deploy ignition/modules/DM.ts --network localhost --reset` |
-| 2 | `back/` | `npx hardhat ignition deploy ignition/modules/Donations.ts --network localhost` |
+| 2 | `back/` | `npx hardhat ignition deploy ignition/modules/Local.ts --network localhost --reset` |
+| 2 | `back/` | `npx hardhat run scripts/seed-local.ts` (optionnel) |
 | 2 | `front/` | `npm run sync-abi` (si un contrat a changé) puis `npm run dev` |
 
-## Mise en production
+## Déployer sur un vrai réseau (Base Sepolia)
 
-Pas encore faite. Le plan (Base Sepolia puis Base, front sur Vercel, trois environnements en parallèle) est décrit dans [deploiement.md](deploiement.md).
+Le réseau `baseSepolia` (chain id `84532`) est déclaré dans `back/hardhat.config.ts`. Pour Base, il suffira d'ajouter un réseau `base` et un fichier `ignition/parameters/base.json` ; la procédure est la même.
+
+### 1. Préparer un wallet de déploiement
+
+- Créer un compte **dédié au déploiement** dans MetaMask (pas son compte personnel). Il devient l'owner de `SocialToken`, le seul à pouvoir retirer l'excédent de la trésorerie.
+- L'alimenter en ETH Base Sepolia avec un faucet (Alchemy ou Coinbase) : c'est le gas des déploiements, quelques centimes de test suffisent.
+
+### 2. Ranger les secrets dans le keystore Hardhat (une seule fois)
+
+`hardhat.config.ts` ne contient aucun secret : il appelle `configVariable("NOM")`, que Hardhat résout au moment où le réseau est utilisé, en lisant le **keystore**, un fichier chiffré par un mot de passe et rangé hors du projet. Rien ne se retrouve donc dans Git ni en clair sur le disque.
+
+```shell
+cd back
+npx hardhat keystore set BASE_SEPOLIA_RPC_URL       # https://base-sepolia.g.alchemy.com/v2/<clé_alchemy>
+npx hardhat keystore set BASE_SEPOLIA_PRIVATE_KEY   # clé privée du wallet de déploiement
+npx hardhat keystore set ETHERSCAN_API_KEY          # clé API etherscan.io, pour vérifier les contrats
+```
+
+- La première commande fait choisir le mot de passe du keystore ; Hardhat le redemandera à chaque déploiement.
+- `npx hardhat keystore list` affiche les noms enregistrés (jamais les valeurs).
+- Une seule clé Etherscan suffit : l'API V2 d'Etherscan couvre aussi Basescan.
+
+### 3. Vérifier l'adresse de l'USDC
+
+`ignition/parameters/base-sepolia.json` donne au module `Token.ts` l'adresse de l'USDC de test de Circle sur Base Sepolia :
+
+```json
+{ "TokenModule": { "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e" } }
+```
+
+La comparer avant de déployer avec la page « USDC Contract Addresses » de la documentation de Circle (developers.circle.com). `SocialToken` ne peut plus changer d'USDC une fois déployé.
+
+### 4. Déployer et vérifier les contrats
+
+```shell
+cd back
+npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --parameters ignition/parameters/base-sepolia.json --verify
+```
+
+- `--network baseSepolia` : le réseau de `hardhat.config.ts`, avec le RPC et la clé du keystore.
+- `--parameters` : le fichier qui donne l'adresse de l'USDC.
+- `--verify` : publie le code source sur Basescan, pour que tout le monde puisse lire les contrats sur sepolia.basescan.org.
+- Les 5 adresses (Social, DM, Donations, SocialToken, Boosts) sont affichées et enregistrées dans `ignition/deployments/chain-84532/`. Ce dossier est à **commiter** : c'est la trace du déploiement, et Ignition en a besoin pour reprendre ou compléter.
+- **Jamais de `--reset` sur un vrai réseau** : les contrats déjà déployés y restent, Ignition les redéploierait à de nouvelles adresses.
+- Si une transaction échoue en route (gas, RPC), relancer exactement la même commande : Ignition reprend là où il s'est arrêté.
+
+### 5. Tester
+
+- Récupérer des USDC de test sur faucet.circle.com (réseau Base Sepolia) pour acheter des SOC.
+- Le front ne sait pas encore viser Base Sepolia : la suite (chaîne choisie par variable d'environnement, adresses synchronisées, lecture des logs par tranches, Vercel) est décrite dans [deploiement.md](deploiement.md).
 
 ## Évolutions prévues
 
