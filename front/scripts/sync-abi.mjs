@@ -4,11 +4,18 @@ const contracts = [
   { name: "Social", exportName: "socialAbi", output: "socialAbi.ts" },
   { name: "DM", exportName: "dmAbi", output: "dmAbi.ts" },
   { name: "Donations", exportName: "donationsAbi", output: "donationsAbi.ts" },
+  { name: "SocialToken", exportName: "socialTokenAbi", output: "socialTokenAbi.ts" },
+  { name: "Boosts", exportName: "boostsAbi", output: "boostsAbi.ts" },
+  // Also used for Circle's USDC on real networks: the front only calls standard
+  // ERC-20 and permit functions, plus mint on the local chain.
+  { name: "MockUSDC", path: "mocks/MockUSDC.sol", exportName: "usdcAbi", output: "usdcAbi.ts" },
 ];
 
 for (const contract of contracts) {
+  // Source file under back/contracts/, when it is not <name>.sol at the root.
+  const sourcePath = contract.path ?? `${contract.name}.sol`;
   const artifactPath = new URL(
-    `../../back/artifacts/contracts/${contract.name}.sol/${contract.name}.json`,
+    `../../back/artifacts/contracts/${sourcePath}/${contract.name}.json`,
     import.meta.url,
   );
   const outputPath = new URL(`../src/contracts/${contract.output}`, import.meta.url);

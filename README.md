@@ -124,6 +124,9 @@ NEXT_PUBLIC_DM_ADDRESS=<adresse_de_DM>
 NEXT_PUBLIC_DM_DEPLOY_BLOCK=0
 NEXT_PUBLIC_DONATIONS_ADDRESS=<adresse_de_Donations>
 NEXT_PUBLIC_DONATIONS_DEPLOY_BLOCK=0
+NEXT_PUBLIC_USDC_ADDRESS=<adresse_de_MockUSDC>
+NEXT_PUBLIC_SOC_ADDRESS=<adresse_de_SocialToken>
+NEXT_PUBLIC_BOOSTS_ADDRESS=<adresse_de_Boosts>
 ```
 
 Sur un nœud fraîchement démarré, le déploiement depuis le compte #0 donne toujours les mêmes adresses, donc ce fichier n'a en général pas besoin d'être modifié :
@@ -136,8 +139,6 @@ Sur un nœud fraîchement démarré, le déploiement depuis le compte #0 donne t
 | `MockUSDC` | `0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9` |
 | `SocialToken` | `0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9` |
 | `Boosts` | `0x5FC8d32690cc91D4c39d9d3abcBD16989F875707` |
-
-Le front n'utilise pas encore `MockUSDC`, `SocialToken` ni `Boosts` : leurs variables seront ajoutées avec les écrans SOC.
 
 Puis lancer le serveur de dev :
 
