@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { parseSignature, parseUnits } from "viem";
+import { parseSignature } from "viem";
 import type { PublicClient } from "viem";
 import { useAccount, usePublicClient, useSignTypedData, useWriteContract } from "wagmi";
 import { socialTokenContract } from "@/config/socialTokenContract";
@@ -12,22 +12,11 @@ import { useRefreshBalancesAfter } from "@/hooks/useRefreshBalancesAfter";
 import { useSocBalances } from "@/hooks/useSocBalances";
 import { formatTokenAmount } from "@/lib/formatTokenAmount";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
+import { parseTokenAmount } from "@/lib/parseTokenAmount";
 import { buildPermitTypedData, PERMIT_VALIDITY_SECONDS } from "@/lib/permit";
+import { usdcToSoc } from "@/lib/socPrice";
 
-// Up to 6 decimals (USDC units), with a dot or a comma.
-const AMOUNT_PATTERN = /^\d+([.,]\d{1,6})?$/;
-// Same constant and formula as SocialToken: 1 SOC = 0.001 USDC.
-const SOC_PRICE = 1_000n;
-const ONE_SOC = 10n ** 18n;
-
-function parseUsdcAmount(value: string): bigint | null {
-  const trimmed = value.trim();
-  if (!AMOUNT_PATTERN.test(trimmed)) {
-    return null;
-  }
-  const amount = parseUnits(trimmed.replace(",", "."), 6);
-  return amount > 0n ? amount : null;
-}
+const USDC_DECIMALS = 6;
 
 type Step = "idle" | "signing" | "sending";
 
@@ -44,8 +33,8 @@ export function BuySocForm() {
   const { mutateAsync: writeContract, data: hash } = useWriteContract();
   const receipt = useRefreshBalancesAfter(hash);
 
-  const amount = parseUsdcAmount(amountText);
-  const socAmount = amount !== null ? (amount * ONE_SOC) / SOC_PRICE : null;
+  const amount = parseTokenAmount(amountText, USDC_DECIMALS, USDC_DECIMALS);
+  const socAmount = amount !== null ? usdcToSoc(amount) : null;
   const isOverBalance = amount !== null && usdc !== undefined && amount > usdc;
   const isBusy = step !== "idle" || receipt.isLoading;
   const canBuy =

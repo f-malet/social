@@ -3,6 +3,7 @@
 import { hardhat } from "@reown/appkit/networks";
 import { useAccount, useWriteContract } from "wagmi";
 import { BuySocForm } from "@/components/BuySocForm";
+import { RedeemSocForm } from "@/components/RedeemSocForm";
 import { usdcContract } from "@/config/usdcContract";
 import { useRefreshBalancesAfter } from "@/hooks/useRefreshBalancesAfter";
 import { useSocBalances } from "@/hooks/useSocBalances";
@@ -71,6 +72,8 @@ export function WalletPanel() {
       )}
       <p className="text-sm text-zinc-500">1 SOC = 0,001 USDC (1 USDC = 1 000 SOC).</p>
       <BuySocForm />
+      <hr className="border-zinc-200 dark:border-zinc-800" />
+      <RedeemSocForm />
       {chainId === hardhat.id ? (
         <TestUsdcButton />
       ) : (

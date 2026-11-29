@@ -1,0 +1,14 @@
+// Same constant and formulas as SocialToken: 1 SOC = 0.001 USDC.
+export const SOC_PRICE = 1_000n;
+export const ONE_SOC = 10n ** 18n;
+// The smallest SOC amount worth one USDC unit (0.001 SOC): redeeming a multiple of it never rounds.
+export const SOC_PER_USDC_UNIT = ONE_SOC / SOC_PRICE;
+
+export function usdcToSoc(usdc: bigint): bigint {
+  return (usdc * ONE_SOC) / SOC_PRICE;
+}
+
+// Rounded down, like redeem.
+export function socToUsdc(soc: bigint): bigint {
+  return (soc * SOC_PRICE) / ONE_SOC;
+}
