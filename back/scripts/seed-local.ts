@@ -1,14 +1,16 @@
+import { readFileSync } from "node:fs";
 import { network } from "hardhat";
 
-const address = process.env.SOCIAL_ADDRESS;
-
-if (!address) {
-  throw new Error("SOCIAL_ADDRESS is not defined");
-}
+// Addresses written by Ignition when the contracts were deployed on the local node.
+const DEPLOYED_ADDRESSES = new URL(
+  "../ignition/deployments/chain-31337/deployed_addresses.json",
+  import.meta.url,
+);
+const addresses: Record<string, string> = JSON.parse(readFileSync(DEPLOYED_ADDRESSES, "utf8"));
 
 const { ethers } = await network.create({ network: "localhost" });
 
-const social = await ethers.getContractAt("Social", address);
+const social = await ethers.getContractAt("Social", addresses["SocialModule#Social"]);
 const [, alice, bob, carol] = await ethers.getSigners();
 
 const authors = [
@@ -60,3 +62,49 @@ for (const { signer, id } of reposts) {
 console.log(
   `Seeded ${authors.length} authors, ${posts.length} posts and ${reposts.length} reposts`,
 );
+
+// SOC and boosts, only when MockUSDC and TokenModule were deployed too.
+const usdcAddress = addresses["MockUSDCModule#MockUSDC"];
+const tokenAddress = addresses["TokenModule#SocialToken"];
+const boostsAddress = addresses["TokenModule#Boosts"];
+
+if (!usdcAddress || !tokenAddress || !boostsAddress) {
+  console.log("MockUSDC, SocialToken or Boosts not deployed: SOC seeding skipped");
+} else {
+  const usdc = await ethers.getContractAt("MockUSDC", usdcAddress);
+  const token = await ethers.getContractAt("SocialToken", tokenAddress);
+  const boosts = await ethers.getContractAt("Boosts", boostsAddress);
+  const usdcUnits = (amount: string) => ethers.parseUnits(amount, 6);
+
+  // Test USDC for everyone; carol keeps hers to try buying SOC from the front.
+  for (const { signer } of authors) {
+    await (await usdc.mint(signer.address, usdcUnits("1000"))).wait();
+  }
+
+  const purchases = [
+    { signer: alice, usdcAmount: usdcUnits("10") },
+    { signer: bob, usdcAmount: usdcUnits("5") },
+  ];
+  for (const { signer, usdcAmount } of purchases) {
+    await (await usdc.connect(signer).approve(tokenAddress, usdcAmount)).wait();
+    await (await token.connect(signer).buy(usdcAmount)).wait();
+  }
+
+  // Bob puts alice's first tweet forward: 100 SOC burned, 0.10 USDC of surplus.
+  const boostPrice = await boosts.BOOST_PRICE();
+  await (await token.connect(bob).approve(boostsAddress, boostPrice)).wait();
+  await (await boosts.connect(bob).boost(0)).wait();
+
+  const soc = (amount: bigint) => ethers.formatUnits(amount, 18);
+  const usdcText = (amount: bigint) => ethers.formatUnits(amount, 6);
+  for (const { signer, pseudo } of authors) {
+    console.log(
+      `${pseudo.padEnd(6)} ${usdcText(await usdc.balanceOf(signer.address))} USDC, ${soc(await token.balanceOf(signer.address))} SOC`,
+    );
+  }
+  console.log(
+    `Treasury: reserve ${usdcText(await token.reserve())} USDC, surplus ${usdcText(await token.surplus())} USDC`,
+  );
+  const active = await boosts.getActiveBoosts(3);
+  console.log(`Boosted tweets: ${active.map((entry) => `#${entry.postId}`).join(", ")}`);
+}
