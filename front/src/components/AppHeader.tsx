@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ConnectButton } from "@/components/ConnectButton";
 import { MyProfileLink } from "@/components/MyProfileLink";
+import { SocBalanceLink } from "@/components/SocBalanceLink";
 
 export function AppHeader() {
   return (
@@ -20,6 +21,7 @@ export function AppHeader() {
             Messages
           </Link>
           <MyProfileLink />
+          <SocBalanceLink />
         </div>
         <ConnectButton />
       </div>
