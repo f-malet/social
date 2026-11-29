@@ -1,7 +1,8 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { zeroAddress } from "viem";
 import { useAccount, useReadContract, useWriteContract } from "wagmi";
 import { boostsContract } from "@/config/boostsContract";
@@ -35,6 +36,15 @@ export function BoostButton({ post }: { post: FeedPost }) {
   const { signPermit, isReady } = useSignPermit(socialTokenContract);
   const { mutateAsync: writeContract, data: hash } = useWriteContract();
   const receipt = useRefreshBalancesAfter(hash);
+  const queryClient = useQueryClient();
+
+  // The boosted section shows the tweet at once, without waiting for its 15 s refresh.
+  // ["boosts"] is a fixed key, so the effect runs once per confirmed boost.
+  useEffect(() => {
+    if (receipt.isSuccess) {
+      queryClient.invalidateQueries({ queryKey: ["boosts"] });
+    }
+  }, [receipt.isSuccess, queryClient]);
 
   const isRegistered = author.data?.[1] ?? false;
   const hasEnoughSoc = soc !== undefined && soc >= BOOST_PRICE;
