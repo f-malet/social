@@ -281,9 +281,9 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 
 ---
 
-## Token SOC et trésorerie (à implémenter)
+## Token SOC et trésorerie
 
-> Chapitre de conception : rien n'est encore codé. Il deviendra une description de l'existant au fur et à mesure de l'implémentation. Les valeurs marquées *provisoire* sont à confirmer avant le déploiement.
+> Implémenté et testé en local le 2026-11-29 : `SocialToken`, `Boosts`, la page Portefeuille, le 🚀, la section « Mis en avant » et la trésorerie de l'owner (voir le [README](README.md#le-token-soc-dans-le-front)). Reste à faire : les dons en SOC (phase 2) et le déploiement sur Base Sepolia. Les valeurs marquées *provisoire* sont à confirmer avant le déploiement.
 
 ### Objectif
 

@@ -12,6 +12,18 @@ Cinq contrats :
 
 `DM`, `Donations` et `Boosts` lisent `Social` pour vérifier que l'utilisateur est inscrit, et se déploient donc après lui. `SocialToken` a besoin de l'adresse d'un contrat USDC : un faux USDC (`MockUSDC`) en local, l'USDC de Circle sur Base Sepolia et Base.
 
+## Le token SOC dans le front
+
+- **Page Portefeuille** (`/wallet`, lien « Portefeuille · N SOC » dans le header) :
+  - soldes USDC et SOC du compte connecté ;
+  - **acheter** des SOC en USDC en une seule transaction : une signature *permit* (EIP-2612, sans gas) autorise SocialToken à prendre les USDC, puis `buyWithPermit`. Le domaine de signature (nom, version) est lu sur le contrat USDC, car MockUSDC et l'USDC de Circle ne l'exposent pas de la même façon ;
+  - **revendre** des SOC contre des USDC (`redeem`), une seule transaction, sans autorisation puisque le contrat brûle les SOC de l'appelant. Le champ est limité à 3 décimales (0,001 SOC = la plus petite unité d'USDC), pour que rien ne soit perdu à l'arrondi ;
+  - en local, un bouton « Obtenir 100 USDC de test » (`MockUSDC.mint`) ; ailleurs, un lien vers le faucet de Circle.
+- **🚀 sous chaque tweet visible** : met le tweet en avant 24 h pour 100 SOC brûlés (signature *permit* sur les SOC, puis `boostWithPermit`). Un tweet déjà en avant est prolongé de 24 h.
+- **Section « Mis en avant »** en haut de l'accueil : `getActiveBoosts(3)`, le plus récent d'abord, sans les tweets masqués depuis. Rafraîchie toutes les 15 s, une mise en avant expirée disparaît d'elle-même.
+- **Carte « Trésorerie »** sur `/wallet`, visible seulement par l'owner de SocialToken : USDC détenus, réserve (due aux détenteurs de SOC, jamais retirable), excédent (revenu des SOC brûlés), et retrait de l'excédent vers une adresse choisie à chaque fois (`withdrawSurplus`). Masquer la carte n'est que du confort : le contrat refuse tout autre compte (`onlyOwner`).
+- Limite : la signature *permit* (v, r, s) marche avec un compte classique (MetaMask, compte importé), pas avec un *smart wallet* (Coinbase Smart Wallet, Safe).
+
 ## Comment le déploiement est organisé
 
 Les contrats se déploient avec Hardhat Ignition. Chaque contrat a son petit module dans `back/ignition/modules/`, et un module global par environnement les assemble pour tout déployer en une commande :
@@ -154,6 +166,14 @@ Dans MetaMask :
 
 1. Ajouter le réseau : RPC `http://127.0.0.1:8545`, chain id `31337`, symbole `ETH`.
 2. Importer un compte de test à partir d'une clé privée affichée par `npx hardhat node`.
+   Le seed utilise les comptes à partir du #1 : nommer les comptes MetaMask en conséquence.
+
+   | Compte Hardhat | Adresse | Rôle |
+   | --- | --- | --- |
+   | #0 | `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266` | déploiement, owner de la trésorerie (sans profil) |
+   | #1 | `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` | alice |
+   | #2 | `0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC` | bob |
+   | #3 | `0x90F79bf6EB2c4f870365E96E3E43d1A4B9ac6eA9` | carol |
 3. Après chaque redémarrage du nœud : Paramètres → Avancé → **Effacer les données d'activité**, sinon MetaMask garde des nonces périmés et les transactions échouent.
 
 ## Récapitulatif
@@ -247,9 +267,9 @@ Un post peut contenir des hashtags (`#web3`), et une vue dédiée affiche le fil
 - Le front extrait les hashtags du texte et les passe au contrat avec le post. Le nombre de hashtags par post est limité, pour borner le gas.
 - La vue d'un hashtag lit les événements `PostTagged` filtrés par ce hash, par tranches de blocs comme le reste du fil.
 
-### Dons en USDC
+### Dons en SOC
 
-Aujourd'hui les dons sont en ETH ; l'USDC est envisagé ensuite.
+Aujourd'hui les dons sont en ETH. Ensuite : des dons en SOC entre utilisateurs, avec 5 % brûlés (voir le chapitre SOC de [specs.md](specs.md)).
 
 ## Tests des contrats
 
