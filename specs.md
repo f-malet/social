@@ -190,13 +190,16 @@ Variables d'environnement requises :
 |---|---|
 | `NEXT_PUBLIC_SOCIAL_ADDRESS` | Adresse du contrat `Social` déployé |
 | `NEXT_PUBLIC_REOWN_PROJECT_ID` | Identifiant de projet Reown |
+| `NEXT_PUBLIC_CHAIN_ID` | Chaîne visée : `31337` (Hardhat local, par défaut) ou `84532` (Base Sepolia). Lue une seule fois dans `src/config/chain.ts`, que toutes les configs de contrats, wagmi et AppKit utilisent ; le wallet ne se voit proposer que cette chaîne |
+| `NEXT_PUBLIC_RPC_URL` | RPC dédié (Alchemy), facultatif : sans lui, wagmi passe par le RPC par défaut de la chaîne |
+| `NEXT_PUBLIC_SITE_URL` | Adresse du site annoncée aux wallets par Reown (défaut `http://localhost:3000`) |
 | `NEXT_PUBLIC_SOCIAL_DEPLOY_BLOCK` | Bloc de déploiement de `Social` (défaut `0`), point de départ de la lecture des événements |
 | `NEXT_PUBLIC_DM_ADDRESS` | Adresse du contrat `DM` déployé |
 | `NEXT_PUBLIC_DM_DEPLOY_BLOCK` | Bloc de déploiement de `DM` (défaut `0`), point de départ de la lecture des messages |
 | `NEXT_PUBLIC_DONATIONS_ADDRESS` | Adresse du contrat `Donations` déployé |
 | `NEXT_PUBLIC_DONATIONS_DEPLOY_BLOCK` | Bloc de déploiement de `Donations` (défaut `0`), point de départ de la lecture des dons |
 
-Les variables du token (`NEXT_PUBLIC_USDC_ADDRESS`, `NEXT_PUBLIC_SOC_ADDRESS`, `NEXT_PUBLIC_BOOSTS_ADDRESS`) sont décrites dans le chapitre [Token SOC et trésorerie](#token-soc-et-trésorerie).
+Les variables du token (`NEXT_PUBLIC_USDC_ADDRESS`, `NEXT_PUBLIC_SOC_ADDRESS`, `NEXT_PUBLIC_BOOSTS_ADDRESS`) sont décrites dans le chapitre [Token SOC et trésorerie](#token-soc-et-trésorerie). Le modèle complet, commenté, est `front/.env.example`.
 
 ### Fonctionnalités
 

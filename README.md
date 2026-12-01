@@ -128,10 +128,13 @@ cd front
 npm run sync-abi
 ```
 
-Créer ou vérifier `front/.env.local` :
+Créer ou vérifier `front/.env.local`. Le modèle complet, commenté, est dans `front/.env.example` (`cp .env.example .env.local`, puis renseigner l'id Reown) :
 
 ```shell
 NEXT_PUBLIC_REOWN_PROJECT_ID=<id_projet_reown>
+NEXT_PUBLIC_CHAIN_ID=31337                  # facultatif : 31337 (local) par défaut, 84532 pour Base Sepolia
+NEXT_PUBLIC_RPC_URL=                        # facultatif en local : RPC dédié (Alchemy) sur Base Sepolia
+NEXT_PUBLIC_SITE_URL=http://localhost:3000  # facultatif en local : l'URL Vercel une fois en ligne
 NEXT_PUBLIC_SOCIAL_ADDRESS=<adresse_de_Social>
 NEXT_PUBLIC_SOCIAL_DEPLOY_BLOCK=0
 NEXT_PUBLIC_DM_ADDRESS=<adresse_de_DM>
@@ -245,7 +248,7 @@ npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --p
 ### 5. Tester
 
 - Récupérer des USDC de test sur faucet.circle.com (réseau Base Sepolia) pour acheter des SOC.
-- Le front ne sait pas encore viser Base Sepolia : la suite (chaîne choisie par variable d'environnement, adresses synchronisées, lecture des logs par tranches, Vercel) est décrite dans [deploiement.md](deploiement.md).
+- Le front vise Base Sepolia avec `NEXT_PUBLIC_CHAIN_ID=84532`, un RPC dédié (`NEXT_PUBLIC_RPC_URL`) et les adresses du déploiement. La suite (adresses synchronisées, lecture des logs par tranches, Vercel) est décrite dans [deploiement.md](deploiement.md).
 
 ## Évolutions prévues
 

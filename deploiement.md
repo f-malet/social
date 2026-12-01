@@ -1,6 +1,6 @@
 # Mise en production : plan
 
-Notes de la discussion du 2026-11-01, mises à jour le 2026-11-29. C'est la feuille de route pour déployer sur Base Sepolia puis sur Base, tout en gardant le fonctionnement local. L'étape 1 est faite ; la procédure de déploiement des contrats est dans le [README](README.md#déployer-sur-un-vrai-réseau-base-sepolia).
+Notes de la discussion du 2026-11-01, mises à jour le 2026-11-29. C'est la feuille de route pour déployer sur Base Sepolia puis sur Base, tout en gardant le fonctionnement local. Les étapes 1 et 2 sont faites ; la procédure de déploiement des contrats est dans le [README](README.md#déployer-sur-un-vrai-réseau-base-sepolia).
 
 ## Objectif : trois environnements en parallèle
 
@@ -13,14 +13,12 @@ Notes de la discussion du 2026-11-01, mises à jour le 2026-11-29. C'est la feui
 
 ## Ce qui bloque aujourd'hui
 
-- **Chaîne codée en dur sur `hardhat`** : `chainId: hardhat.id` dans `front/src/config/socialContract.ts`, `dmContract.ts` et `donationsContract.ts`. Dans `Web3Provider.tsx` : `defaultNetwork: hardhat` et `metadata.url: "http://localhost:3000"`. `networks = [hardhat, sepolia]` dans `wagmi.ts` : c'est Ethereum Sepolia, pas Base Sepolia.
-- **Pas de RPC configuré côté front** : wagmi utilise le RPC public par défaut, lent et limité.
 - **`getLogs` depuis le bloc de déploiement en un seul appel** (`fetchFeed.ts`, `fetchConversations.ts`, `fetchMyVotes.ts`…). Base produit un bloc toutes les 2 s (~43 000 blocs/jour) et Alchemy limite la plage de blocs de `eth_getLogs`, surtout en gratuit : le fil cassera vite. **Point à régler avant toute mise en ligne.**
 
 ## Étapes prévues (un commit par étape)
 
 1. **Réseaux Base dans Hardhat** : fait pour `baseSepolia` (84532) dans `back/hardhat.config.ts`, `chainType: "op"`, RPC et clé via `configVariable(...)`, vérification Basescan via `verify.etherscan`. Module global `Deploy.ts` et paramètres `ignition/parameters/base-sepolia.json`. Reste `base` (8453) et `base.json` pour la prod.
-2. **Chaîne pilotée par l'environnement** : `front/src/config/chain.ts` lit `NEXT_PUBLIC_CHAIN_ID` (et `NEXT_PUBLIC_RPC_URL`, URL du site) ; les configs de contrats et `Web3Provider` s'en servent au lieu de `hardhat`.
+2. **Chaîne pilotée par l'environnement** : fait. `front/src/config/chain.ts` lit `NEXT_PUBLIC_CHAIN_ID` (Hardhat par défaut, ou Base Sepolia), `NEXT_PUBLIC_RPC_URL` et `NEXT_PUBLIC_SITE_URL` ; les 6 configs de contrats, wagmi (une seule chaîne, RPC dédié) et AppKit s'en servent. Modèle des variables : `front/.env.example`.
 3. **Script `sync-deployments`** (sur le modèle de `sync-abi`) : lit `back/ignition/deployments/chain-*/deployed_addresses.json` et génère un fichier commité, indexé par chainId (adresses + blocs de déploiement). Plus d'adresses à recopier dans les `.env`.
 4. **Lecture des logs par tranches de blocs**. À terme, pour une vraie prod avec du trafic : un indexeur (Ponder, Envio, The Graph).
 5. **Doc de déploiement** dans le README.
