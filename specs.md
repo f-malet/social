@@ -17,9 +17,9 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 ### Stack
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
-- Trois contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)) et `contracts/Donations.sol` (dons en ETH, voir [Contrat `Donations`](#contrat-donations-dons-en-eth)). `contracts/mocks/` contient des contrats utilisés seulement par les tests.
-- Tests d'intégration TypeScript dans `test/Social.ts` (81 tests), `test/DM.ts` (15 tests) et `test/Donations.ts` (13 tests), fixtures `loadFixture`.
-- Déploiement Ignition : `ignition/modules/DM.ts` déploie Social puis DM (il réutilise `SocialModule`) ; `ignition/modules/Donations.ts` déploie Donations en réutilisant le même Social ; `ignition/modules/Social.ts` ne déploie que Social. `npm run chain` lance DM puis Donations en deux déploiements successifs, pour que les adresses restent fixes sur un nœud neuf.
+- Cinq contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)), `contracts/Donations.sol` (dons en SOC, voir [Contrat `Donations`](#contrat-donations-dons-en-soc)), `contracts/SocialToken.sol` et `contracts/Boosts.sol` (voir [Token SOC et trésorerie](#token-soc-et-trésorerie)). `contracts/mocks/MockUSDC.sol` sert seulement aux tests et à la chaîne locale.
+- Tests d'intégration TypeScript dans `test/` (181 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
+- Déploiement Ignition : un module par brique (`Social.ts`, `DM.ts`, `Token.ts` pour SocialToken et Boosts, `Donations.ts` qui réutilise `Token.ts`, `MockUSDC.ts`), et un module global par environnement : `Local.ts` (tout, MockUSDC compris, dans l'ordre Social, DM, MockUSDC, SocialToken, Boosts, Donations, pour des adresses fixes sur un nœud neuf ; utilisé par `npm run chain`) et `Deploy.ts` (Base Sepolia, Base ; adresse de l'USDC en paramètre). Détails dans le [README](README.md#comment-le-déploiement-est-organisé).
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
 ### Constantes
@@ -133,37 +133,45 @@ Le contrat ne chiffre rien et ne voit jamais un message en clair : il sert d'ann
 
 **Public par nature** : qui écrit à qui, quand, et la taille de chaque message restent visibles on-chain. Seul le contenu est chiffré.
 
-### Contrat `Donations` (dons en ETH)
+### Contrat `Donations` (dons en SOC)
 
-Un auteur inscrit envoie de l'ETH à un autre. L'ETH va directement au destinataire, mais chaque don est enregistré dans le contrat pour que d'autres fonctionnalités puissent s'appuyer dessus (par exemple, réserver quelque chose aux donateurs).
+Un auteur inscrit envoie des SOC à un autre. **5 % sont brûlés** : l'USDC qui les garantissait devient de l'excédent dans `SocialToken`, c'est-à-dire du revenu pour la trésorerie. Le reste va directement du donateur au destinataire : le contrat ne détient jamais de SOC. Chaque don est enregistré pour que d'autres fonctionnalités puissent s'appuyer dessus (par exemple, réserver quelque chose aux donateurs).
+
+Pourquoi un contrat plutôt qu'un simple `transfer` de SOC : un transfert direct ne prélève pas de commission, ne vérifie pas l'inscription sur Social et ne distingue pas un don d'un autre transfert. Pourquoi un contrat séparé plutôt qu'une fonction de `SocialToken` : le token reste indépendant de Social (il ne connaît que l'USDC), comme pour `Boosts`.
 
 | Élément | Contenu |
 |---|---|
-| `social` | Adresse du contrat Social, fixée au déploiement (`immutable`), lue via `authors(address)` |
-| `donated` | `donateur → destinataire → total en wei` (public) : cumul de tous les dons de l'un à l'autre |
+| `token`, `social` | Adresses de `SocialToken` et de `Social`, fixées au déploiement (`immutable`) |
+| `DONATION_FEE_BPS` | 500, soit 5 % (en points de base, sur 10 000) |
+| `donated` | `donateur → destinataire → total` (public), en unités de SOC, commission comprise |
 
 | Fonction | Accès | Description |
 |---|---|---|
-| `donate(to)` (`payable`) | Donateur et destinataire inscrits sur Social | Enregistre le don, émet `Donation`, puis envoie `msg.value` à `to` |
+| `donate(to, amount)` | Donateur et destinataire inscrits | Après un `approve(Donations, amount)` sur `SocialToken` |
+| `donateWithPermit(to, amount, deadline, v, r, s)` | Idem | Une seule transaction : le `permit` signé remplace l'`approve` (dans un `try/catch`, comme `Boosts.boostWithPermit`) |
 
 **Règles**
 - Montant non nul, pas de don à soi-même, donateur **et** destinataire inscrits sur Social.
-- Envoi direct (push) : la transaction transfère l'ETH au destinataire avec `call{value: …}`. Le contrat ne garde jamais de fonds : il n'a pas de `receive`, un envoi d'ETH direct au contrat est refusé.
-- Ordre checks-effects-interactions : `donated` et l'event sont écrits avant l'envoi. Si le destinataire refuse l'ETH (contrat sans `receive`), `call` renvoie `false` et le contrat revert `DonationTransferFailed` : tout est annulé (enregistrement, event, ETH rendu au donateur), seul le gas est perdu.
-- Pas de commission, pas de message joint, dons à une personne (pas à un post).
-- Gas mesuré : ~78 600 pour le premier don à une personne (nouveau slot dans `donated`), ~61 500 pour les suivants.
+- Commission = `amount × 500 / 10 000`, **arrondie vers le haut** (`Math.mulDiv`, `Rounding.Ceil`), en faveur de la trésorerie. Pour 100 SOC : 5 brûlés, 95 reçus.
+- Ordre checks-effects-interactions : `donated` et l'event, puis `token.burnFrom(donateur, commission)` et `token.transferFrom(donateur, destinataire, amount − commission)`. Les deux consomment l'autorisation donnée au contrat, qui doit donc valoir `amount`.
+- Autorisation ou solde insuffisants : `ERC20InsufficientAllowance` / `ERC20InsufficientBalance` du SOC, tout le don est annulé.
+- Un transfert d'ERC-20 n'appelle pas le destinataire : contrairement à l'ancien envoi d'ETH, rien ne peut bloquer le don.
+- Pas de message joint, dons à une personne (pas à un post).
+- Gas mesuré : ~117 000 pour un premier don à quelqu'un qui n'a encore aucun SOC, ~83 000 ensuite, ~119 000 avec `donateWithPermit`.
 
-**Événement** : `Donation(from indexed, to indexed, amount, timestamp)`.
+**Événement** : `Donation(from indexed, to indexed, amount, fee, timestamp)`. Le destinataire a reçu `amount − fee`.
 
-**Erreurs** : `NotRegistered(user)` (donateur ou destinataire), `EmptyDonation`, `CannotDonateToSelf`, `DonationTransferFailed(to, amount)`.
+**Erreurs** : `NotRegistered(user)` (donateur ou destinataire), `EmptyDonation`, `CannotDonateToSelf`.
 
 **Public par nature** : qui donne à qui, combien et quand est visible on-chain. Réserver du contenu aux donateurs ne peut se faire que dans le front, ou en chiffrant ce contenu : le texte des posts est lisible par tous dans les events.
+
+**Historique** : jusqu'au 2026-12-01, `Donations` transférait de l'ETH (`donate(to)` payable, sans commission). Remplacé par les dons en SOC, testés en local le même jour.
 
 ### Conventions de code et de test
 
 - Custom errors, events et structs déclarés au niveau du fichier.
 - Fonctions publiques en haut du contrat, helpers privés en bas.
-- Tests rangés en `checks` puis `effects`, plus `interactions` quand la fonction appelle l'extérieur (envoi d'ETH dans `Donations`).
+- Tests rangés en `checks` puis `effects`, plus `interactions` (ou `transfers`) quand la fonction appelle un autre contrat.
 
 ## Front (`front/`)
 
@@ -187,6 +195,8 @@ Variables d'environnement requises :
 | `NEXT_PUBLIC_DM_DEPLOY_BLOCK` | Bloc de déploiement de `DM` (défaut `0`), point de départ de la lecture des messages |
 | `NEXT_PUBLIC_DONATIONS_ADDRESS` | Adresse du contrat `Donations` déployé |
 | `NEXT_PUBLIC_DONATIONS_DEPLOY_BLOCK` | Bloc de déploiement de `Donations` (défaut `0`), point de départ de la lecture des dons |
+
+Les variables du token (`NEXT_PUBLIC_USDC_ADDRESS`, `NEXT_PUBLIC_SOC_ADDRESS`, `NEXT_PUBLIC_BOOSTS_ADDRESS`) sont décrites dans le chapitre [Token SOC et trésorerie](#token-soc-et-trésorerie).
 
 ### Fonctionnalités
 
@@ -232,10 +242,10 @@ Variables d'environnement requises :
 - Lien « Mon profil » dans le header, visible quand le compte connecté est inscrit.
 
 **Dons**
-- Sur chaque profil, un bloc « Dons » affiche le nombre de dons reçus et leur total en ETH : événements `Donation` filtrés sur `to` (indexé), rafraîchissement toutes les 15 secondes.
-- Sur le profil de quelqu'un d'autre, si le compte connecté est inscrit : un champ montant (en ETH, point ou virgule, 18 décimales maximum) et un bouton « Faire un don ». Le bouton n'est actif que sur le bon réseau, avec un montant valide et inférieur au solde du wallet.
-- Au-dessus du champ, ce que le compte connecté a déjà donné à cette personne, lu dans `donated(moi, destinataire)`.
-- Après confirmation : message de remerciement, puis rechargement du total reçu, de « déjà donné » et du solde.
+- Sur chaque profil, un bloc « Dons » affiche le nombre de dons reçus et le total **net** reçu en SOC (somme des `amount − fee`) : événements `Donation` filtrés sur `to` (indexé), rafraîchissement toutes les 15 secondes.
+- Sur le profil de quelqu'un d'autre, si le compte connecté est inscrit : un champ montant en SOC (point ou virgule, 3 décimales maximum) et un bouton « Faire un don ». Sous le champ, l'aperçu « 5 % brûlés : @x reçoit N SOC », calculé comme le contrat. Le bouton n'est actif que sur le bon réseau, avec un montant valide et inférieur au solde SOC ; sinon un lien mène à la page Portefeuille.
+- Au-dessus du champ, ce que le compte connecté a déjà donné à cette personne (commission comprise), lu dans `donated(moi, destinataire)`.
+- Le don se fait en une signature (`permit` sur les SOC, spender `Donations`) puis une transaction (`donateWithPermit`). Après confirmation : message de remerciement, puis rechargement des soldes, du total reçu et de « déjà donné ».
 
 ### Messagerie privée
 
@@ -283,21 +293,21 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 
 ## Token SOC et trésorerie
 
-> Implémenté et testé en local le 2026-11-29 : `SocialToken`, `Boosts`, la page Portefeuille, le 🚀, la section « Mis en avant » et la trésorerie de l'owner (voir le [README](README.md#le-token-soc-dans-le-front)). Reste à faire : les dons en SOC (phase 2) et le déploiement sur Base Sepolia. Les valeurs marquées *provisoire* sont à confirmer avant le déploiement.
+> Implémenté et testé en local les 2026-11-29 et 2026-12-01 : `SocialToken`, `Boosts`, les dons en SOC (`Donations`), la page Portefeuille, le 🚀, la section « Mis en avant », le bloc « Dons » et la trésorerie de l'owner (voir le [README](README.md#le-token-soc-dans-le-front)). Reste à faire : le déploiement sur Base Sepolia. Les valeurs marquées *provisoire* sont à confirmer avant le déploiement.
 
 ### Objectif
 
-Donner à Social sa propre monnaie, **SOC**, achetée en **USDC** à prix fixe et remboursable au même prix. Dans un premier temps, les SOC servent à **mettre un tweet en avant** ; ensuite, à **faire des dons entre utilisateurs**.
+Donner à Social sa propre monnaie, **SOC**, achetée en **USDC** à prix fixe et remboursable au même prix. Les SOC servent à **mettre un tweet en avant** et à **faire des dons entre utilisateurs**.
 
 ```
             ┌──── USDC ────► achat (mint) ────► SOC ──┬──► mise en avant : 100 % brûlés
 utilisateur ┤                                         │
-            └◄─── USDC ◄─── rachat (burn) ◄──── SOC ──┴──► don (phase 2) : FEE % brûlés, le reste au destinataire
+            └◄─── USDC ◄─── rachat (burn) ◄──── SOC ──┴──► don : 5 % brûlés, le reste au destinataire
 
 USDC détenu par le contrat = réserve (due aux détenteurs de SOC) + excédent (trésorerie, retirable par l'owner)
 ```
 
-L'ETH ne sert plus qu'à payer le gas. Tout ce qui existe déjà reste inchangé et gratuit, à part le gas : s'inscrire, publier, liker, retweeter, envoyer des DM, faire des dons en ETH (`Donations`).
+L'ETH ne sert plus qu'à payer le gas. Tout ce qui existe déjà reste inchangé et gratuit, à part le gas : s'inscrire, publier, liker, retweeter, envoyer des DM, faire des dons (désormais en SOC, voir plus bas).
 
 ### Principes
 
@@ -390,25 +400,14 @@ On brûle des SOC pour afficher un tweet en haut du fil pendant 24 h.
 
 **Erreurs** : `NotRegistered(user)`, `PostNotFound(id)`, `CannotBoostHiddenPost(id)`. Autorisation ou solde insuffisants : erreurs `ERC20InsufficientAllowance` / `ERC20InsufficientBalance` du SOC.
 
-### Dons en SOC (phase 2)
+### Dons en SOC
 
-Envoyer des SOC à un autre utilisateur, en prélevant une commission pour la trésorerie.
-
-| Constante | Valeur |
-|---|---|
-| `DONATION_FEE_BPS` | 500, soit 5 % |
-
-- `donate(to, amount)` (et sa variante `permit`) : donateur et destinataire inscrits sur Social, pas de don à soi-même, montant non nul.
-- `amount × DONATION_FEE_BPS / 10 000` SOC sont brûlés (excédent de la trésorerie), le reste est transféré au destinataire. Arrondi de la commission en faveur de la trésorerie.
-- Le destinataire peut garder ses SOC ou les racheter contre de l'USDC.
-- Envoi direct (push) : un transfert d'ERC-20 n'appelle pas le destinataire, rien ne peut bloquer le don.
-- Event `SocDonation(from indexed, to indexed, amount, fee, timestamp)`.
-- Emplacement à trancher : dans `Donations` (redéploiement) ou dans un nouveau contrat.
+Fait le 2026-12-01 : le contrat `Donations` a été réécrit pour transférer des SOC au lieu d'ETH, avec 5 % brûlés. Voir [Contrat `Donations`](#contrat-donations-dons-en-soc).
 
 ### Déploiement
 
 - `contracts/mocks/MockUSDC.sol` : ERC-20 à 6 décimales avec `permit` et un `mint` libre, pour les tests et le local.
-- Nouveau module Ignition `ignition/modules/Token.ts`, qui réutilise `SocialModule` : déploie `SocialToken(usdc)` puis `Boosts(token, social)`. L'adresse de l'USDC est un paramètre du module : celle du mock en local, celle de l'USDC de Circle sur Base Sepolia et sur Base (à reprendre de la documentation de Circle au moment du déploiement).
+- Module Ignition `ignition/modules/Token.ts`, qui réutilise `SocialModule` : déploie `SocialToken(usdc)` puis `Boosts(token, social)` ; `Donations.ts` s'appuie dessus pour `Donations(token, social)`. L'adresse de l'USDC est un paramètre du module : celle du mock en local, celle de l'USDC de Circle sur Base Sepolia et sur Base (à reprendre de la documentation de Circle au moment du déploiement).
 - Le déployeur devient owner de `SocialToken`. Pour une vraie production, l'owner devrait être un multisig.
 - Le seed local distribue du faux USDC aux comptes de test.
 
@@ -482,7 +481,7 @@ Le contrat vend les SOC, enregistre les votes et répartit l'ETH. Le temps est d
 - Part du post = `pools[round] × votes[round][postId] / totalVotes[round]`. L'arrondi de la division laisse quelques wei dans le contrat.
 - Seul l'auteur du post, lu dans `social.getPost(id)` au moment du retrait, peut retirer. Un post masqué après avoir reçu des votes garde sa part : le masquage modère le contenu, pas les gains déjà acquis.
 - Ordre checks-effects-interactions : `claimed` passe à `true` avant l'envoi de l'ETH. Si l'envoi échoue, la transaction revert et l'auteur pourra réessayer.
-- **Pourquoi pull et pas push** (contrairement à `Donations`) : un tour compte plusieurs gagnants. Un envoi automatique à tous ferait échouer toute la distribution dès qu'un seul refuse l'ETH. Ici, chacun ne bloque que sa propre part.
+- **Pourquoi pull et pas push** (contrairement à l'ancien `Donations` en ETH, qui envoyait directement) : un tour compte plusieurs gagnants. Un envoi automatique à tous ferait échouer toute la distribution dès qu'un seul refuse l'ETH. Ici, chacun ne bloque que sa propre part.
 
 **Tour sans vote** : sa cagnotte ne peut revenir à personne. `rollover(round)` la reporte sur le tour en cours, une seule fois.
 

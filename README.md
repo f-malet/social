@@ -6,7 +6,7 @@ Cinq contrats :
 
 - `Social` : profils, posts, votes, retweets et modération ;
 - `DM` : messagerie privée chiffrée de bout en bout ;
-- `Donations` : dons en ETH d'un auteur à un autre ;
+- `Donations` : dons en SOC d'un auteur à un autre, 5 % brûlés au profit de la trésorerie ;
 - `SocialToken` : le token SOC, acheté et revendu en USDC à prix fixe (1 SOC = 0,001 USDC) ;
 - `Boosts` : met un tweet en avant pendant 24 h contre 100 SOC brûlés.
 
@@ -20,6 +20,7 @@ Cinq contrats :
   - **revendre** des SOC contre des USDC (`redeem`), une seule transaction, sans autorisation puisque le contrat brûle les SOC de l'appelant. Le champ est limité à 3 décimales (0,001 SOC = la plus petite unité d'USDC), pour que rien ne soit perdu à l'arrondi ;
   - en local, un bouton « Obtenir 100 USDC de test » (`MockUSDC.mint`) ; ailleurs, un lien vers le faucet de Circle.
 - **🚀 sous chaque tweet visible** : met le tweet en avant 24 h pour 100 SOC brûlés (signature *permit* sur les SOC, puis `boostWithPermit`). Un tweet déjà en avant est prolongé de 24 h.
+- **Bloc « Dons » des profils** : sur le profil de quelqu'un d'autre, donner des SOC (signature *permit* puis `donateWithPermit`). Un aperçu indique ce que la personne reçoit après les 5 % brûlés ; le bloc affiche le nombre de dons reçus et le total net reçu.
 - **Section « Mis en avant »** en haut de l'accueil : `getActiveBoosts(3)`, le plus récent d'abord, sans les tweets masqués depuis. Rafraîchie toutes les 15 s, une mise en avant expirée disparaît d'elle-même.
 - **Carte « Trésorerie »** sur `/wallet`, visible seulement par l'owner de SocialToken : USDC détenus, réserve (due aux détenteurs de SOC, jamais retirable), excédent (revenu des SOC brûlés), et retrait de l'excédent vers une adresse choisie à chaque fois (`withdrawSurplus`). Masquer la carte n'est que du confort : le contrat refuse tout autre compte (`onlyOwner`).
 - Limite : la signature *permit* (v, r, s) marche avec un compte classique (MetaMask, compte importé), pas avec un *smart wallet* (Coinbase Smart Wallet, Safe).
@@ -174,7 +175,7 @@ Dans MetaMask :
    | #0 | `0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266` | déploiement, owner de la trésorerie (sans profil) |
    | #1 | `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` | alice |
    | #2 | `0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC` | bob |
-   | #3 | `0x90F79bf6EB2c4f870365E96E3E43d1A4B9ac6eA9` | carol |
+   | #3 | `0x90F79bf6EB2c4f870365E785982E1f101E93b906` | carol |
 3. Après chaque redémarrage du nœud : Paramètres → Avancé → **Effacer les données d'activité**, sinon MetaMask garde des nonces périmés et les transactions échouent.
 
 ## Récapitulatif
@@ -267,10 +268,6 @@ Un post peut contenir des hashtags (`#web3`), et une vue dédiée affiche le fil
 - Le texte d'un post n'est pas filtrable on-chain : un `string` dans un événement ne peut pas servir de filtre. Le contrat doit donc émettre un événement par hashtag, par exemple `PostTagged(bytes32 indexed tag, uint indexed id)`, où `tag` est le hash du hashtag normalisé (en minuscules).
 - Le front extrait les hashtags du texte et les passe au contrat avec le post. Le nombre de hashtags par post est limité, pour borner le gas.
 - La vue d'un hashtag lit les événements `PostTagged` filtrés par ce hash, par tranches de blocs comme le reste du fil.
-
-### Dons en SOC
-
-Aujourd'hui les dons sont en ETH. Ensuite : des dons en SOC entre utilisateurs, avec 5 % brûlés (voir le chapitre SOC de [specs.md](specs.md)).
 
 ## Tests des contrats
 
