@@ -135,18 +135,16 @@ NEXT_PUBLIC_REOWN_PROJECT_ID=<id_projet_reown>
 NEXT_PUBLIC_CHAIN_ID=31337                  # facultatif : 31337 (local) par défaut, 84532 pour Base Sepolia
 NEXT_PUBLIC_RPC_URL=                        # facultatif en local : RPC dédié (Alchemy) sur Base Sepolia
 NEXT_PUBLIC_SITE_URL=http://localhost:3000  # facultatif en local : l'URL Vercel une fois en ligne
-NEXT_PUBLIC_SOCIAL_ADDRESS=<adresse_de_Social>
-NEXT_PUBLIC_SOCIAL_DEPLOY_BLOCK=0
-NEXT_PUBLIC_DM_ADDRESS=<adresse_de_DM>
-NEXT_PUBLIC_DM_DEPLOY_BLOCK=0
-NEXT_PUBLIC_DONATIONS_ADDRESS=<adresse_de_Donations>
-NEXT_PUBLIC_DONATIONS_DEPLOY_BLOCK=0
-NEXT_PUBLIC_USDC_ADDRESS=<adresse_de_MockUSDC>
-NEXT_PUBLIC_SOC_ADDRESS=<adresse_de_SocialToken>
-NEXT_PUBLIC_BOOSTS_ADDRESS=<adresse_de_Boosts>
 ```
 
-Sur un nœud fraîchement démarré, le déploiement depuis le compte #0 donne toujours les mêmes adresses, donc ce fichier n'a en général pas besoin d'être modifié :
+Les adresses des contrats ne sont pas dans `.env.local` : le front les lit dans `front/src/config/deployments.ts`, un fichier commité, généré à partir des déploiements Ignition (adresse et bloc de déploiement de chaque contrat, pour chaque chaîne) :
+
+```shell
+cd front
+npm run sync-deployments   # à relancer seulement si les adresses changent (modification de Local.ts, nouveau déploiement)
+```
+
+Sur un nœud fraîchement démarré, le déploiement depuis le compte #0 donne toujours les mêmes adresses, déjà présentes dans `deployments.ts` :
 
 | Contrat | Adresse |
 | --- | --- |
@@ -242,6 +240,7 @@ npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --p
 - `--parameters` : le fichier qui donne l'adresse de l'USDC.
 - `--verify` : publie le code source sur Basescan, pour que tout le monde puisse lire les contrats sur sepolia.basescan.org.
 - Les 5 adresses (Social, DM, Donations, SocialToken, Boosts) sont affichées et enregistrées dans `ignition/deployments/chain-84532/`. Ce dossier est à **commiter** : c'est la trace du déploiement, et Ignition en a besoin pour reprendre ou compléter.
+- Puis, pour que le front connaisse ces adresses et leurs blocs de déploiement : `cd ../front && npm run sync-deployments`. La chaîne `84532` apparaît dans `src/config/deployments.ts` (l'adresse de l'USDC est reprise de l'argument du constructeur de SocialToken). Commiter ce fichier avec `chain-84532/`.
 - **Jamais de `--reset` sur un vrai réseau** : les contrats déjà déployés y restent, Ignition les redéploierait à de nouvelles adresses.
 - Si une transaction échoue en route (gas, RPC), relancer exactement la même commande : Ignition reprend là où il s'est arrêté.
 

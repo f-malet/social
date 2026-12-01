@@ -1,6 +1,6 @@
 # Mise en production : plan
 
-Notes de la discussion du 2026-11-01, mises à jour le 2026-11-29. C'est la feuille de route pour déployer sur Base Sepolia puis sur Base, tout en gardant le fonctionnement local. Les étapes 1 et 2 sont faites ; la procédure de déploiement des contrats est dans le [README](README.md#déployer-sur-un-vrai-réseau-base-sepolia).
+Notes de la discussion du 2026-11-01, mises à jour le 2026-11-29. C'est la feuille de route pour déployer sur Base Sepolia puis sur Base, tout en gardant le fonctionnement local. Les étapes 1 à 3 sont faites ; la procédure de déploiement des contrats est dans le [README](README.md#déployer-sur-un-vrai-réseau-base-sepolia).
 
 ## Objectif : trois environnements en parallèle
 
@@ -19,7 +19,7 @@ Notes de la discussion du 2026-11-01, mises à jour le 2026-11-29. C'est la feui
 
 1. **Réseaux Base dans Hardhat** : fait pour `baseSepolia` (84532) dans `back/hardhat.config.ts`, `chainType: "op"`, RPC et clé via `configVariable(...)`, vérification Basescan via `verify.etherscan`. Module global `Deploy.ts` et paramètres `ignition/parameters/base-sepolia.json`. Reste `base` (8453) et `base.json` pour la prod.
 2. **Chaîne pilotée par l'environnement** : fait. `front/src/config/chain.ts` lit `NEXT_PUBLIC_CHAIN_ID` (Hardhat par défaut, ou Base Sepolia), `NEXT_PUBLIC_RPC_URL` et `NEXT_PUBLIC_SITE_URL` ; les 6 configs de contrats, wagmi (une seule chaîne, RPC dédié) et AppKit s'en servent. Modèle des variables : `front/.env.example`.
-3. **Script `sync-deployments`** (sur le modèle de `sync-abi`) : lit `back/ignition/deployments/chain-*/deployed_addresses.json` et génère un fichier commité, indexé par chainId (adresses + blocs de déploiement). Plus d'adresses à recopier dans les `.env`.
+3. **Script `sync-deployments`** : fait. `npm run sync-deployments` (dans `front/`) lit `back/ignition/deployments/chain-*/` et génère `front/src/config/deployments.ts`, commité, indexé par chainId (adresses + blocs de déploiement). Plus d'adresses à recopier dans les `.env` ni dans Vercel.
 4. **Lecture des logs par tranches de blocs**. À terme, pour une vraie prod avec du trafic : un indexeur (Ponder, Envio, The Graph).
 5. **Doc de déploiement** dans le README.
 
@@ -31,7 +31,7 @@ Procédure complète dans le [README](README.md#déployer-sur-un-vrai-réseau-ba
 2. Les secrets dans le keystore Hardhat 3 : `BASE_SEPOLIA_RPC_URL`, `BASE_SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY`.
 3. L'adresse de l'USDC de Circle vérifiée dans `ignition/parameters/base-sepolia.json`.
 4. `npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --parameters ignition/parameters/base-sepolia.json --verify`, jamais avec `--reset`.
-5. Commiter `back/ignition/deployments/chain-84532/`.
+5. `npm run sync-deployments` dans `front/`, puis commiter `back/ignition/deployments/chain-84532/` et `front/src/config/deployments.ts`.
 
 ## Hébergement du front : Vercel (décidé)
 

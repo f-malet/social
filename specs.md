@@ -188,18 +188,12 @@ Variables d'environnement requises :
 
 | Variable | Rôle |
 |---|---|
-| `NEXT_PUBLIC_SOCIAL_ADDRESS` | Adresse du contrat `Social` déployé |
 | `NEXT_PUBLIC_REOWN_PROJECT_ID` | Identifiant de projet Reown |
 | `NEXT_PUBLIC_CHAIN_ID` | Chaîne visée : `31337` (Hardhat local, par défaut) ou `84532` (Base Sepolia). Lue une seule fois dans `src/config/chain.ts`, que toutes les configs de contrats, wagmi et AppKit utilisent ; le wallet ne se voit proposer que cette chaîne |
 | `NEXT_PUBLIC_RPC_URL` | RPC dédié (Alchemy), facultatif : sans lui, wagmi passe par le RPC par défaut de la chaîne |
 | `NEXT_PUBLIC_SITE_URL` | Adresse du site annoncée aux wallets par Reown (défaut `http://localhost:3000`) |
-| `NEXT_PUBLIC_SOCIAL_DEPLOY_BLOCK` | Bloc de déploiement de `Social` (défaut `0`), point de départ de la lecture des événements |
-| `NEXT_PUBLIC_DM_ADDRESS` | Adresse du contrat `DM` déployé |
-| `NEXT_PUBLIC_DM_DEPLOY_BLOCK` | Bloc de déploiement de `DM` (défaut `0`), point de départ de la lecture des messages |
-| `NEXT_PUBLIC_DONATIONS_ADDRESS` | Adresse du contrat `Donations` déployé |
-| `NEXT_PUBLIC_DONATIONS_DEPLOY_BLOCK` | Bloc de déploiement de `Donations` (défaut `0`), point de départ de la lecture des dons |
 
-Les variables du token (`NEXT_PUBLIC_USDC_ADDRESS`, `NEXT_PUBLIC_SOC_ADDRESS`, `NEXT_PUBLIC_BOOSTS_ADDRESS`) sont décrites dans le chapitre [Token SOC et trésorerie](#token-soc-et-trésorerie). Le modèle complet, commenté, est `front/.env.example`.
+Les adresses des contrats et leurs blocs de déploiement (point de départ de la lecture des événements) ne sont pas des variables : `npm run sync-deployments` les lit dans `back/ignition/deployments/chain-*/` (`deployed_addresses.json`, et `journal.jsonl` pour les blocs et l'adresse de l'USDC passée à SocialToken) et génère `src/config/deployments.ts`, commité et indexé par chainId. `src/config/deployment.ts` choisit l'entrée de la chaîne visée ; sans elle, le front refuse de démarrer. Le modèle des variables, commenté, est `front/.env.example`.
 
 ### Fonctionnalités
 
@@ -280,7 +274,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 - Sous le destinataire, son état est affiché : messagerie activée, pas encore activée, aucun compte Social, ou adresse invalide. L'envoi n'est possible que si le destinataire a publié une clé.
 
 **Lecture de l'historique**
-- Events `Message` filtrés sur `to = moi` et `from = moi` depuis `NEXT_PUBLIC_DM_DEPLOY_BLOCK`, dédoublonnés (message à soi-même), triés par bloc puis index de log.
+- Events `Message` filtrés sur `to = moi` et `from = moi` depuis le bloc de déploiement de `DM` (`dmDeployBlock`), dédoublonnés (message à soi-même), triés par bloc puis index de log.
 - Pour chaque interlocuteur : clé publique lue dans `pubKeys`, pseudo actuel lu via `authors(address)`.
 - Rafraîchissement automatique toutes les 15 secondes, et après confirmation d'un envoi.
 
@@ -416,11 +410,7 @@ Fait le 2026-12-01 : le contrat `Donations` a été réécrit pour transférer d
 
 ### Front
 
-| Variable | Rôle |
-|---|---|
-| `NEXT_PUBLIC_USDC_ADDRESS` | Adresse du token USDC (mock en local) |
-| `NEXT_PUBLIC_SOC_ADDRESS` | Adresse de `SocialToken` |
-| `NEXT_PUBLIC_BOOSTS_ADDRESS` | Adresse de `Boosts` |
+Les adresses de l'USDC (le mock en local, celui de Circle ailleurs), de `SocialToken` et de `Boosts` viennent de `src/config/deployments.ts`, généré par `npm run sync-deployments` (voir les variables d'environnement du front).
 
 - **Header** : solde en SOC.
 - **Page portefeuille** : soldes USDC et SOC, achat (montant en USDC, équivalent en SOC affiché, via `permit`) et rachat (montant en SOC, équivalent en USDC affiché).
