@@ -1,4 +1,4 @@
-stop# social
+# Social
 
 Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/`, front Next.js (wagmi + Reown AppKit) dans `front/`.
 
@@ -275,6 +275,3 @@ Un post peut contenir des hashtags (`#web3`), et une vue dédiée affiche le fil
 cd back
 npx hardhat test
 ```
-
-
-claude --resume 9dbdacef-0bf3-427a-8527-ce90f57cc5b0
