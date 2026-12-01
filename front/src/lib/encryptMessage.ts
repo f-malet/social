@@ -3,7 +3,7 @@ import type { Hex } from "viem";
 import { getSodium } from "@/lib/getSodium";
 import { NONCE_BYTES } from "@/lib/messagingRules";
 
-// Payload sent on-chain: nonce (24 bytes) followed by the crypto_box ciphertext.
+// Contenu envoyé on-chain : le nonce (24 octets) suivi du message chiffré par crypto_box.
 export async function encryptMessage(
   text: string,
   recipientPubKey: Hex,

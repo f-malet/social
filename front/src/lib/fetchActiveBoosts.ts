@@ -3,13 +3,13 @@ import { boostsContract } from "@/config/boostsContract";
 import { fetchPostsByIds } from "@/lib/fetchPostsByIds";
 import type { FeedPost } from "@/types/FeedPost";
 
-// Number of tweets shown at the top of the feed.
+// Nombre de tweets affichés en tête du fil.
 const MAX_BOOSTED_POSTS = 3n;
 
 export type BoostedPost = { post: FeedPost; until: bigint };
 
-// The tweets currently forward, the most recently boosted first (the contract's order).
-// A tweet hidden after being boosted is still listed by the contract: it is left out here.
+// Les tweets actuellement en avant, le plus récemment mis en avant d'abord (l'ordre du contrat).
+// Un tweet masqué après sa mise en avant est encore listé par le contrat : il est écarté ici.
 export async function fetchActiveBoosts(publicClient: PublicClient): Promise<BoostedPost[]> {
   const boosts = await publicClient.readContract({
     ...boostsContract,

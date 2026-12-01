@@ -21,7 +21,7 @@ const IDLE_CLASSES =
 const SELECTED_CLASSES =
   "border-zinc-950 font-semibold text-zinc-950 dark:border-zinc-50 dark:text-zinc-50";
 
-// Reposts are final, like votes: once reposted, the button stays selected.
+// Les retweets sont définitifs, comme les votes : une fois retweeté, le bouton reste sélectionné.
 export function RepostButton({ post }: { post: FeedPost }) {
   const { address, chainId } = useAccount();
   const queryClient = useQueryClient();

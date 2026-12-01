@@ -6,8 +6,8 @@ export type ReceivedDonations = {
   total: bigint;
 };
 
-// `to` is indexed in Donation, so the node filters the logs. The total is what the
-// recipient really received: each amount minus its 5 % fee, burned on the way.
+// `to` est indexé dans Donation, donc le nœud filtre les logs. Le total est ce que le
+// destinataire a vraiment reçu : chaque montant moins sa commission de 5 %, brûlée au passage.
 export async function fetchReceivedDonations(
   publicClient: PublicClient,
   recipient: Address,

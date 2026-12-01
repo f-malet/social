@@ -2,8 +2,8 @@ import { Signature } from "ethers";
 import type { HardhatEthersSigner } from "@nomicfoundation/hardhat-ethers/types";
 import type { SocialToken } from "../../types/ethers-contracts/index.js";
 
-// EIP-2612 signature letting `spender` use `value` SOC of `owner`, as a wallet would sign it.
-// Shared by the Boosts and Donations tests.
+// Signature EIP-2612 qui autorise `spender` à utiliser `value` SOC de `owner`, comme la signerait un wallet.
+// Partagée par les tests de Boosts et de Donations.
 export async function signSocPermit(
   token: SocialToken,
   owner: HardhatEthersSigner,
@@ -11,7 +11,7 @@ export async function signSocPermit(
   value: bigint,
   deadline: bigint,
 ) {
-  // Read from the token itself (EIP-5267), like the front does.
+  // Lu sur le token lui-même (EIP-5267), comme le fait le front.
   const { name, version, chainId, verifyingContract } = await token.eip712Domain();
   const domain = { name, version, chainId, verifyingContract };
   const types = {

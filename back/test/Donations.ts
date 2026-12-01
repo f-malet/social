@@ -7,7 +7,7 @@ const { ethers, networkHelpers } = await network.create();
 const ONE_USDC = 1_000_000n;
 const ONE_SOC = 10n ** 18n;
 const DONATION = 100n * ONE_SOC;
-// 5 % of DONATION, burned for the treasury.
+// 5 % de DONATION, brûlés au profit de la trésorerie.
 const FEE = 5n * ONE_SOC;
 
 async function deployFixture() {
@@ -22,7 +22,7 @@ async function deployFixture() {
   return { social, usdc, token, donations, owner, alice, bob, carol };
 }
 
-// Alice and bob are registered, alice holds 10,000 SOC (10 USDC). Carol is not registered.
+// Alice et bob sont inscrits, alice détient 10 000 SOC (10 USDC). Carol n'est pas inscrite.
 async function readyFixture() {
   const context = await deployFixture();
   const { social, usdc, token, alice, bob } = context;
@@ -34,7 +34,7 @@ async function readyFixture() {
   return context;
 }
 
-// Alice also lets Donations move her SOC, so she can call donate directly.
+// Alice autorise aussi Donations à déplacer ses SOC, pour pouvoir appeler donate directement.
 async function approvedFixture() {
   const context = await readyFixture();
   await context.token.connect(context.alice).approve(await context.donations.getAddress(), ethers.MaxUint256);
@@ -159,7 +159,7 @@ describe("Donations", function () {
         await donations.connect(alice).donate(bob.address, DONATION);
 
         expect(await token.totalSupply()).to.equal(supplyBefore - FEE);
-        // 5 SOC at 0.001 USDC = 0.005 USDC, in USDC units (6 decimals).
+        // 5 SOC à 0,001 USDC = 0,005 USDC, en unités d'USDC (6 décimales).
         expect(await token.surplus()).to.equal(5_000n);
       });
 
@@ -174,7 +174,7 @@ describe("Donations", function () {
       it("Should round the fee up, in favour of the treasury", async function () {
         const { token, donations, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
 
-        // 5 % of 30 units is 1.5, rounded up to 2: bob gets 28.
+        // 5 % de 30 unités font 1,5, arrondi à 2 : bob en reçoit 28.
         await expect(donations.connect(alice).donate(bob.address, 30n)).to.changeTokenBalances(
           ethers,
           token,
@@ -218,7 +218,7 @@ describe("Donations", function () {
     it("Should revert when the signature is invalid and nothing is approved", async function () {
       const { token, donations, alice, bob } = await networkHelpers.loadFixture(readyFixture);
       const deadline = (await latestTimestamp()) + 3600n;
-      // Signed for 1 SOC only: the permit fails and there is no allowance for 100 SOC.
+      // Signé pour 1 SOC seulement : le permit échoue et il n'y a pas d'autorisation pour 100 SOC.
       const signature = await signSocPermit(token, alice, await donations.getAddress(), ONE_SOC, deadline);
 
       await expect(

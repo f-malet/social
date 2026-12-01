@@ -37,7 +37,7 @@ async function fetchMessageLogs(publicClient: PublicClient, me: Address): Promis
     }),
   ]);
 
-  // A message sent to oneself comes back in both queries.
+  // Un message envoyé à soi-même revient dans les deux requêtes.
   const logsById = new Map<string, MessageLog>();
   for (const log of [...received, ...sent]) {
     const id = `${log.transactionHash}-${log.logIndex}`;
@@ -80,7 +80,7 @@ async function fetchCounterpart(publicClient: PublicClient, address: Address): P
   return { pubKey, pseudo };
 }
 
-// Conversations sorted by most recent message first, messages oldest first.
+// Conversations triées par message le plus récent d'abord, messages du plus ancien au plus récent.
 export async function fetchConversations(
   publicClient: PublicClient,
   me: Address,

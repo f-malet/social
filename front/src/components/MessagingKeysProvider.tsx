@@ -20,13 +20,13 @@ type UnlockedKeys = {
   keys: MessagingKeys;
 };
 
-// sessionStorage fires no event in the tab that writes it: re-renders come from setUnlocked.
+// sessionStorage ne déclenche aucun événement dans l'onglet qui écrit : les re-rendus viennent de setUnlocked.
 function subscribeToNothing() {
   return () => {};
 }
 
-// Keys are kept in sessionStorage: they survive a reload, are wiped when the tab
-// is closed or the wallet disconnects, and are ignored once the account changes.
+// Les clés sont gardées dans sessionStorage : elles survivent à un rechargement, sont effacées quand l'onglet
+// est fermé ou que le wallet se déconnecte, et sont ignorées dès que le compte change.
 export function MessagingKeysProvider({ children }: { children: ReactNode }) {
   const { address } = useAccount();
   const { signMessageAsync } = useSignMessage();
@@ -34,7 +34,7 @@ export function MessagingKeysProvider({ children }: { children: ReactNode }) {
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
-  // The server snapshot is null: sessionStorage does not exist during server rendering.
+  // L'instantané serveur est null : sessionStorage n'existe pas pendant le rendu côté serveur.
   const storedRaw = useSyncExternalStore(subscribeToNothing, readStoredMessagingKeys, () => null);
   const stored = useMemo(() => parseStoredMessagingKeys(storedRaw), [storedRaw]);
 

@@ -5,8 +5,8 @@ import { FEED_SIZE } from "@/lib/fetchFeed";
 import { fetchPostsByIds } from "@/lib/fetchPostsByIds";
 import type { FeedItem } from "@/types/FeedItem";
 
-// The latest posts and reposts of one author, most recent first.
-// `author` is indexed in PostCreated and `reposter` in PostReposted.
+// Les derniers posts et retweets d'un auteur, le plus récent d'abord.
+// `author` est indexé dans PostCreated et `reposter` dans PostReposted.
 export async function fetchAuthorPosts(
   publicClient: PublicClient,
   author: Address,

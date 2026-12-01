@@ -12,7 +12,7 @@ import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { hasTooManyDecimals, parseTokenAmount } from "@/lib/parseTokenAmount";
 import { SOC_PER_USDC_UNIT, socToUsdc } from "@/lib/socPrice";
 
-// 0.001 SOC is one USDC unit: with at most 3 decimals, nothing is lost to rounding.
+// 0,001 SOC vaut une unité d'USDC : avec 3 décimales au plus, rien n'est perdu à l'arrondi.
 const MAX_SOC_DECIMALS = 3;
 const USDC_DECIMALS = 6;
 
@@ -30,7 +30,7 @@ export function RedeemSocForm() {
   const isBusy = isPending || receipt.isLoading;
   const canRedeem =
     chainId === socialTokenContract.chainId && amount !== null && !isOverBalance && !isBusy;
-  // The balance rounded down to 0.001 SOC: any dust stays in the wallet instead of being burned.
+  // Le solde arrondi vers le bas au millième de SOC : la poussière reste dans le wallet au lieu d'être brûlée.
   const redeemableBalance = soc !== undefined ? soc - (soc % SOC_PER_USDC_UNIT) : 0n;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

@@ -5,7 +5,7 @@ const { ethers, networkHelpers } = await network.create();
 
 const ONE_USDC = 1_000_000n;
 const ONE_SOC = 10n ** 18n;
-// 1 SOC = 0.001 USDC, so 1 USDC buys 1,000 SOC and the smallest USDC unit buys 0.001 SOC.
+// 1 SOC = 0,001 USDC : 1 USDC achète 1 000 SOC et la plus petite unité d'USDC achète 0,001 SOC.
 const SOC_PER_USDC = 1_000n * ONE_SOC;
 const SOC_PER_USDC_UNIT = 10n ** 15n;
 
@@ -16,7 +16,7 @@ async function deployFixture() {
   return { usdc, token, owner, alice, bob };
 }
 
-// EIP-2612 signature letting `spender` take `value` USDC from `owner`, as a wallet would sign it.
+// Signature EIP-2612 qui autorise `spender` à prendre `value` USDC à `owner`, comme la signerait un wallet.
 async function signUsdcPermit(
   usdc: Awaited<ReturnType<typeof deployFixture>>["usdc"],
   owner: Awaited<ReturnType<typeof ethers.getSigners>>[number],
@@ -39,7 +39,7 @@ async function signUsdcPermit(
   return ethers.Signature.from(await owner.signTypedData(domain, types, message));
 }
 
-// Bob holds 100 USDC but has approved nothing: he can only buy with a permit.
+// Bob détient 100 USDC mais n'a rien autorisé : il ne peut acheter qu'avec un permit.
 async function permitFixture() {
   const context = await deployFixture();
   await context.usdc.mint(context.bob.address, 100n * ONE_USDC);
@@ -47,7 +47,7 @@ async function permitFixture() {
   return { ...context, deadline };
 }
 
-// Alice holds 100 USDC and lets the token contract spend them.
+// Alice détient 100 USDC et autorise le contrat du token à les dépenser.
 async function fundedFixture() {
   const context = await deployFixture();
   await context.usdc.mint(context.alice.address, 100n * ONE_USDC);
@@ -55,14 +55,14 @@ async function fundedFixture() {
   return context;
 }
 
-// Alice bought 10 USDC worth of SOC (10,000 SOC).
+// Alice a acheté pour 10 USDC de SOC (10 000 SOC).
 async function boughtFixture() {
   const context = await fundedFixture();
   await context.token.connect(context.alice).buy(10n * ONE_USDC);
   return context;
 }
 
-// Alice burned 2,000 of her SOC: the 2 USDC backing them are now surplus.
+// Alice a brûlé 2 000 de ses SOC : les 2 USDC qui les garantissaient sont maintenant de l'excédent.
 async function surplusFixture() {
   const context = await boughtFixture();
   await context.token.connect(context.alice).burn(2n * SOC_PER_USDC);
@@ -228,7 +228,7 @@ describe("SocialToken", function () {
         const { usdc, token, alice, bob, deadline } = await networkHelpers.loadFixture(permitFixture);
         const tokenAddress = await token.getAddress();
         const signature = await signUsdcPermit(usdc, bob, tokenAddress, ONE_USDC, deadline);
-        // Alice copies bob's pending signature and submits the permit herself first.
+        // Alice copie la signature en attente de bob et soumet le permit elle-même en premier.
         await usdc
           .connect(alice)
           .permit(bob.address, tokenAddress, ONE_USDC, deadline, signature.v, signature.r, signature.s);
@@ -311,7 +311,7 @@ describe("SocialToken", function () {
 
       it("Should round the USDC paid down, in favour of the contract", async function () {
         const { usdc, token, alice } = await networkHelpers.loadFixture(boughtFixture);
-        // 1.5 USDC units worth of SOC: only 1 unit is paid, the half unit stays in the contract.
+        // L'équivalent de 1,5 unité d'USDC en SOC : seule 1 unité est payée, la demi-unité reste dans le contrat.
         const socAmount = SOC_PER_USDC_UNIT + SOC_PER_USDC_UNIT / 2n;
 
         await expect(token.connect(alice).redeem(socAmount)).to.changeTokenBalances(
@@ -367,8 +367,8 @@ describe("SocialToken", function () {
 
     it("Should round the reserve up, so redemption dust is never surplus", async function () {
       const { token, alice } = await networkHelpers.loadFixture(boughtFixture);
-      // Redeeming 1.5 USDC units of SOC pays 1 unit; the half unit left behind still backs nobody,
-      // but the reserve rounds up to cover the half unit of SOC still in circulation.
+      // Racheter 1,5 unité d'USDC en SOC en paie 1 ; la demi-unité restante ne garantit personne,
+      // mais la réserve arrondit vers le haut pour couvrir la demi-unité de SOC encore en circulation.
       await token.connect(alice).redeem(SOC_PER_USDC_UNIT + SOC_PER_USDC_UNIT / 2n);
 
       expect(await token.reserve()).to.equal(10n * ONE_USDC - 1n);

@@ -10,7 +10,7 @@ error CannotBoostHiddenPost(uint id);
 
 event PostBoosted(uint indexed postId, address indexed by, uint until);
 
-// What Boosts reads from Social. Post must match Social's struct field by field.
+// Ce que Boosts lit dans Social. Post doit correspondre champ par champ à la struct de Social.
 interface ISocial {
   struct Post {
     address author;
@@ -25,13 +25,13 @@ interface ISocial {
   function getPost(uint id) external view returns (Post memory);
 }
 
-// Puts a tweet at the top of the feed for 24 h in exchange for 100 SOC.
-// The SOC are burned, nothing goes to the tweet's author: the USDC backing them
-// becomes surplus in SocialToken, which is the treasury's revenue.
+// Met un tweet en tête du fil pendant 24 h en échange de 100 SOC.
+// Les SOC sont brûlés, rien ne va à l'auteur du tweet : l'USDC qui les garantissait
+// devient de l'excédent dans SocialToken, c'est-à-dire le revenu de la trésorerie.
 contract Boosts {
   uint public constant BOOST_PRICE = 100e18;
   uint public constant BOOST_DURATION = 24 hours;
-  // Bounds the loop of getActiveBoosts, so the read cost never grows with the history.
+  // Borne la boucle de getActiveBoosts : le coût de lecture ne grandit jamais avec l'historique.
   uint public constant MAX_SCAN = 100;
 
   struct Boost {
@@ -43,7 +43,7 @@ contract Boosts {
   ISocial public immutable social;
 
   mapping(uint => uint) public boostedUntil;
-  // One entry per boost, never removed: getActiveBoosts filters out the expired ones.
+  // Une entrée par mise en avant, jamais supprimée : getActiveBoosts écarte celles qui ont expiré.
   Boost[] boosts;
 
   constructor(address tokenAddress, address socialAddress) {
@@ -51,21 +51,21 @@ contract Boosts {
     social = ISocial(socialAddress);
   }
 
-  // Needs a prior approve(Boosts, BOOST_PRICE) on SocialToken.
+  // Nécessite un approve(Boosts, BOOST_PRICE) préalable sur SocialToken.
   function boost(uint postId) external {
     _boost(postId);
   }
 
-  // One transaction instead of approve + boost. Same try/catch as SocialToken.buyWithPermit:
-  // a front-run of the signature leaves the allowance in place and the boost goes on.
+  // Une seule transaction au lieu de approve + boost. Même try/catch que SocialToken.buyWithPermit :
+  // si quelqu'un a déjà utilisé la signature (front-running), l'autorisation est en place et le boost continue.
   function boostWithPermit(uint postId, uint deadline, uint8 v, bytes32 r, bytes32 s) external {
     try token.permit(msg.sender, address(this), BOOST_PRICE, deadline, v, r, s) {} catch {}
     _boost(postId);
   }
 
-  // The tweets currently forward, the most recently boosted first. An extended tweet appears
-  // once: only its latest entry has the same end as boostedUntil. A tweet hidden after being
-  // boosted is still listed; the front reads it from Social and leaves it out.
+  // Les tweets actuellement en avant, le plus récemment mis en avant d'abord. Un tweet prolongé n'apparaît
+  // qu'une fois : seule sa dernière entrée a la même fin que boostedUntil. Un tweet masqué après sa mise
+  // en avant reste listé ; le front le lit dans Social et l'écarte.
   function getActiveBoosts(uint max) external view returns (Boost[] memory) {
     Boost[] memory found = new Boost[](max);
     uint count = 0;
@@ -100,13 +100,13 @@ contract Boosts {
       revert CannotBoostHiddenPost(postId);
     }
 
-    // A tweet still forward is extended from its current end, otherwise from now.
+    // Un tweet encore en avant est prolongé à partir de sa fin actuelle, sinon à partir de maintenant.
     uint until = Math.max(block.timestamp, boostedUntil[postId]) + BOOST_DURATION;
     boostedUntil[postId] = until;
     boosts.push(Boost(SafeCast.toUint64(postId), SafeCast.toUint64(until)));
     emit PostBoosted(postId, msg.sender, until);
 
-    // Reverts the whole boost when Boosts is not allowed to burn, or the caller lacks SOC.
+    // Annule toute la mise en avant si Boosts n'a pas le droit de brûler, ou si l'appelant manque de SOC.
     token.burnFrom(msg.sender, BOOST_PRICE);
   }
 }

@@ -78,7 +78,7 @@ export function MessagingPanel() {
 
   return (
     <ActivateMessaging publicKey={keys.publicKey}>
-      {/* Inbox reads ?to= with useSearchParams, which needs a Suspense boundary. */}
+      {/* Inbox lit ?to= avec useSearchParams, qui a besoin d'une frontière Suspense. */}
       <Suspense>
         <Inbox />
       </Suspense>

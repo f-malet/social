@@ -35,7 +35,7 @@ event AdminRevoked(address indexed admin, address indexed by);
 struct Post {
   address author;
   bool hidden;
-  // Packed with author and hidden in one storage slot: reposting costs no extra slot.
+  // Rangé avec author et hidden dans un seul slot de stockage : retweeter ne coûte pas de slot en plus.
   uint64 nbReposts;
   uint nbLikes;
   uint nbDislikes;
@@ -134,7 +134,7 @@ contract Social is Ownable {
     emit PostDisliked(id, msg.sender);
   }
 
-  // A repost is only an event pointing to the original post: it keeps its id, votes and visibility.
+  // Un retweet n'est qu'un événement qui pointe vers le post d'origine : celui-ci garde son id, ses votes et sa visibilité.
   function repostPost(uint id) external onlyRegistered postExists(id) {
     Post storage post = posts[id];
     if (post.author == msg.sender) {
@@ -171,7 +171,7 @@ contract Social is Ownable {
     return posts[id];
   }
 
-  // Case-insensitive, like pseudo uniqueness; returns address(0) for a free pseudo.
+  // Insensible à la casse, comme l'unicité des pseudos ; renvoie address(0) pour un pseudo libre.
   function getAuthorByPseudo(string calldata pseudo) external view returns (address) {
     return pseudoOwners[_pseudoHash(pseudo)];
   }

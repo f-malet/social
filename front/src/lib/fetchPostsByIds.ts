@@ -3,7 +3,7 @@ import { socialDeployBlock, socialContract } from "@/config/socialContract";
 import { fetchPseudos } from "@/lib/fetchPseudos";
 import type { FeedPost } from "@/types/FeedPost";
 
-// Content and date come from PostCreated, votes and visibility from getPost.
+// Le contenu et la date viennent de PostCreated, les votes et la visibilité de getPost.
 export async function fetchPostsByIds(
   publicClient: PublicClient,
   ids: bigint[],

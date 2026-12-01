@@ -5,8 +5,8 @@ import { useAccount, useReadContracts } from "wagmi";
 import { socialTokenContract } from "@/config/socialTokenContract";
 import { usdcContract } from "@/config/usdcContract";
 
-// USDC and SOC balances of the connected account, read in one multicall.
-// Shared through the React Query cache: the header and the wallet page show the same values.
+// Soldes USDC et SOC du compte connecté, lus en un seul multicall.
+// Partagés via le cache de React Query : le header et la page Portefeuille affichent les mêmes valeurs.
 export function useSocBalances() {
   const { address } = useAccount();
   const balances = useReadContracts({

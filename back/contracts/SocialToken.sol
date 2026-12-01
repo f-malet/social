@@ -18,15 +18,15 @@ event Bought(address indexed buyer, uint usdcAmount, uint socAmount);
 event Redeemed(address indexed holder, uint socAmount, uint usdcAmount);
 event SurplusWithdrawn(address indexed to, uint amount);
 
-// SOC, the Social token: bought and redeemed in USDC at a fixed price.
-// Every SOC in circulation is backed by the USDC held by this contract (the reserve).
-// When SOC are burned without being redeemed, the USDC backing them becomes surplus:
-// the only USDC the owner can withdraw.
+// SOC, le token de Social : acheté et racheté en USDC à prix fixe.
+// Chaque SOC en circulation est garanti par l'USDC que détient ce contrat (la réserve).
+// Quand des SOC sont brûlés sans être rachetés, l'USDC qui les garantissait devient de l'excédent :
+// le seul USDC que l'owner peut retirer.
 contract SocialToken is ERC20, ERC20Burnable, ERC20Permit, Ownable {
   using SafeERC20 for IERC20;
 
-  // Price of 1 SOC in USDC units (6 decimals): 1 SOC = 0.001 USDC.
-  // 10**18 is a multiple of it, so buying never rounds. Public so the front can read it.
+  // Prix de 1 SOC en unités d'USDC (6 décimales) : 1 SOC = 0,001 USDC.
+  // 10**18 en est un multiple, donc l'achat n'arrondit jamais. Public pour que le front puisse le lire.
   uint public constant SOC_PRICE = 1_000;
 
   IERC20 public immutable usdc;
@@ -42,15 +42,15 @@ contract SocialToken is ERC20, ERC20Burnable, ERC20Permit, Ownable {
     _buy(usdcAmount);
   }
 
-  // One transaction instead of approve + buy. The permit is in a try/catch: if someone
-  // front-ran it with the same signature, the allowance is already set and the purchase
-  // goes on; if there is no allowance at all, safeTransferFrom reverts.
+  // Une seule transaction au lieu de approve + buy. Le permit est dans un try/catch : si quelqu'un
+  // a déjà utilisé la même signature (front-running), l'autorisation est en place et l'achat
+  // continue ; s'il n'y a aucune autorisation, safeTransferFrom revert.
   function buyWithPermit(uint usdcAmount, uint deadline, uint8 v, bytes32 r, bytes32 s) external {
     try IERC20Permit(address(usdc)).permit(msg.sender, address(this), usdcAmount, deadline, v, r, s) {} catch {}
     _buy(usdcAmount);
   }
 
-  // Rounded down: the dust of a partial USDC unit stays in the contract.
+  // Arrondi vers le bas : la poussière d'une unité d'USDC incomplète reste dans le contrat.
   function redeem(uint socAmount) external {
     if (socAmount == 0) {
       revert EmptyRedemption();
@@ -64,7 +64,7 @@ contract SocialToken is ERC20, ERC20Burnable, ERC20Permit, Ownable {
     usdc.safeTransfer(msg.sender, usdcAmount);
   }
 
-  // The owner chooses the recipient on each withdrawal; the reserve is never reachable.
+  // L'owner choisit le destinataire à chaque retrait ; la réserve n'est jamais accessible.
   function withdrawSurplus(address to, uint amount) external onlyOwner {
     if (to == address(0)) {
       revert ZeroAddress();
@@ -77,12 +77,12 @@ contract SocialToken is ERC20, ERC20Burnable, ERC20Permit, Ownable {
     usdc.safeTransfer(to, amount);
   }
 
-  // USDC owed to the SOC holders, rounded up so the reserve is never short.
+  // USDC dû aux détenteurs de SOC, arrondi vers le haut pour que la réserve ne soit jamais insuffisante.
   function reserve() public view returns (uint) {
     return Math.mulDiv(totalSupply(), SOC_PRICE, 1e18, Math.Rounding.Ceil);
   }
 
-  // USDC held beyond the reserve: burned SOC, redemption dust, USDC sent directly.
+  // USDC détenu au-delà de la réserve : SOC brûlés, poussière des rachats, USDC envoyé directement.
   function surplus() public view returns (uint) {
     uint balance = usdc.balanceOf(address(this));
     uint owed = reserve();

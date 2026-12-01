@@ -16,8 +16,8 @@ function getLatestIds(total: number): bigint[] {
   return ids;
 }
 
-// The latest posts and reposts mixed together. A repost may point to a post
-// older than the latest ones, so the posts are read once the entries are picked.
+// Les derniers posts et retweets mélangés. Un retweet peut pointer vers un post
+// plus ancien que les derniers, donc les posts sont lus une fois les entrées choisies.
 export async function fetchFeed(publicClient: PublicClient): Promise<FeedItem[]> {
   const total = await publicClient.readContract({
     ...socialContract,

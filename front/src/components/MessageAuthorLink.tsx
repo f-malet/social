@@ -5,7 +5,7 @@ import { isAddressEqual } from "viem";
 import type { Address } from "viem";
 import { useAccount } from "wagmi";
 
-// Hidden on one's own posts: /messages checks whether the author can receive messages.
+// Masqué sur ses propres posts : /messages vérifie si l'auteur peut recevoir des messages.
 export function MessageAuthorLink({ author, pseudo }: { author: Address; pseudo: string }) {
   const { address } = useAccount();
 

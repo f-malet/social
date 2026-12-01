@@ -1,7 +1,7 @@
-// Starts a local Hardhat node, deploys every contract on it (ignition/modules/Local.ts),
-// and keeps the node running.
-// Usage: npm run chain            (node + deploy)
-//        npm run chain -- --seed  (node + deploy + scripts/seed-local.ts)
+// Démarre un nœud Hardhat local, y déploie tous les contrats (ignition/modules/Local.ts),
+// et garde le nœud ouvert.
+// Usage : npm run chain            (nœud + déploiement)
+//         npm run chain -- --seed  (nœud + déploiement + scripts/seed-local.ts)
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -37,7 +37,7 @@ async function waitForNode() {
   throw new Error(`The node did not answer on ${RPC_URL} after 30 s`);
 }
 
-// Answers "y" in case Ignition asks to confirm the deployment.
+// Répond "y" au cas où Ignition demande de confirmer le déploiement.
 function runHardhat(args, env = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn("npx", ["hardhat", ...args], {

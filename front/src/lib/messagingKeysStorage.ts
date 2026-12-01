@@ -2,7 +2,7 @@ import { bytesToHex, hexToBytes } from "viem";
 import type { Address, Hex } from "viem";
 import type { MessagingKeys } from "@/types/MessagingKeys";
 
-// sessionStorage survives a reload but is wiped when the tab is closed.
+// sessionStorage survit à un rechargement mais est effacé quand l'onglet est fermé.
 const STORAGE_KEY = "tweetchain:messaging-keys";
 
 type StoredKeys = {
@@ -11,7 +11,7 @@ type StoredKeys = {
   privateKey: Hex;
 };
 
-// Returns the raw string so useSyncExternalStore gets a stable snapshot.
+// Renvoie la chaîne brute pour que useSyncExternalStore reçoive un instantané stable.
 export function readStoredMessagingKeys(): string | null {
   try {
     return sessionStorage.getItem(STORAGE_KEY);
@@ -49,7 +49,7 @@ export function saveMessagingKeys(owner: Address, keys: MessagingKeys) {
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
   } catch {
-    // Storage unavailable (private mode, blocked): the keys stay in memory only.
+    // Stockage indisponible (navigation privée, bloqué) : les clés restent seulement en mémoire.
   }
 }
 
@@ -57,6 +57,6 @@ export function clearMessagingKeys() {
   try {
     sessionStorage.removeItem(STORAGE_KEY);
   } catch {
-    // Nothing to clear.
+    // Rien à effacer.
   }
 }

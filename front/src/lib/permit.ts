@@ -1,6 +1,6 @@
 import type { Address } from "viem";
 
-// EIP-2612: the message the token rebuilds to check that `owner` signed the permit.
+// EIP-2612 : le message que le token reconstruit pour vérifier que `owner` a signé le permit.
 export const PERMIT_TYPES = {
   Permit: [
     { name: "owner", type: "address" },
@@ -11,10 +11,10 @@ export const PERMIT_TYPES = {
   ],
 } as const;
 
-// A signature is valid for 1 hour: long enough to confirm, short enough not to linger.
+// Une signature est valable 1 heure : assez pour confirmer, assez court pour ne pas traîner.
 export const PERMIT_VALIDITY_SECONDS = 3600n;
 
-// Ties the signature to one token contract on one chain, so it cannot be replayed elsewhere.
+// Lie la signature à un contrat de token sur une chaîne, pour qu'elle ne puisse pas être rejouée ailleurs.
 export type PermitDomain = {
   name: string;
   version: string;

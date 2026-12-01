@@ -5,8 +5,8 @@ import type { Address } from "viem";
 import { useReadContracts } from "wagmi";
 import type { PermitDomain } from "@/lib/permit";
 
-// eip712Domain() exists on OpenZeppelin tokens (MockUSDC, SocialToken); Circle's USDC
-// only has name() and version(). Both ways are read; a missing function just fails.
+// eip712Domain() existe sur les tokens OpenZeppelin (MockUSDC, SocialToken) ; l'USDC de Circle
+// n'a que name() et version(). Les deux sont lus ; une fonction absente échoue simplement.
 const DOMAIN_ABI = parseAbi([
   "function eip712Domain() view returns (bytes1 fields, string name, string version, uint256 chainId, address verifyingContract, bytes32 salt, uint256[] extensions)",
   "function name() view returns (string)",

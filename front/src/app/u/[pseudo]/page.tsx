@@ -6,7 +6,7 @@ async function ProfileFromParams({ params }: { params: PageProps<"/u/[pseudo]">[
   return <ProfilePanel pseudo={decodeURIComponent(pseudo)} />;
 }
 
-// cacheComponents: params are runtime data, so they are read under a Suspense boundary.
+// cacheComponents : params sont des données d'exécution, donc lues sous une frontière Suspense.
 export default function ProfilePage({ params }: PageProps<"/u/[pseudo]">) {
   return (
     <Suspense>

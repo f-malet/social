@@ -3,8 +3,8 @@ pragma solidity ^0.8.34;
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 
-// Test and local helper standing in for Circle's USDC: 6 decimals and EIP-2612 permit.
-// Anyone can mint: never deploy it on a real network.
+// Remplace l'USDC de Circle pour les tests et la chaîne locale : 6 décimales et permit EIP-2612.
+// N'importe qui peut en créer : ne jamais le déployer sur un vrai réseau.
 contract MockUSDC is ERC20, ERC20Permit {
   constructor() ERC20("Mock USDC", "USDC") ERC20Permit("Mock USDC") {}
 

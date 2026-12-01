@@ -13,10 +13,10 @@ import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 const PANEL_CLASSES =
   "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
 const USDC_DECIMALS = 6;
-// 100 USDC in USDC units (6 decimals).
+// 100 USDC en unités d'USDC (6 décimales).
 const TEST_USDC_AMOUNT = 100_000_000n;
 
-// Local chain only: MockUSDC lets anyone mint. Circle's USDC has its own faucet.
+// Chaîne locale uniquement : MockUSDC laisse n'importe qui en créer. L'USDC de Circle a son propre faucet.
 function TestUsdcButton() {
   const { address } = useAccount();
   const { mutate, data: hash, isPending, error } = useWriteContract();

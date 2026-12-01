@@ -2,8 +2,8 @@ import { parseUnits } from "viem";
 
 const NUMBER_PATTERN = /^\d+([.,]\d+)?$/;
 
-// "5", "0,9" or "1.5" in token units, with at most maxDecimals decimals.
-// null when the text is not a number, has too many decimals, or is 0.
+// "5", "0,9" ou "1.5" en unités du token, avec au plus maxDecimals décimales.
+// null quand le texte n'est pas un nombre, a trop de décimales, ou vaut 0.
 export function parseTokenAmount(text: string, maxDecimals: number, tokenDecimals: number): bigint | null {
   const trimmed = text.trim().replace(",", ".");
   if (!NUMBER_PATTERN.test(trimmed) || hasTooManyDecimals(trimmed, maxDecimals)) {

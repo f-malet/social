@@ -13,8 +13,8 @@ import { getByteLength } from "@/lib/getByteLength";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { MAX_MESSAGE_TEXT_BYTES, MAX_MESSAGE_TEXT_LENGTH } from "@/lib/messagingRules";
 
-// Cut by code points, like the counter: the textarea maxLength counts UTF-16 units,
-// so an emoji would count twice.
+// Coupé par points de code, comme le compteur : le maxLength du textarea compte des unités UTF-16,
+// un emoji compterait donc deux fois.
 function limitLength(value: string): string {
   const characters = [...value];
   return characters.length > MAX_MESSAGE_TEXT_LENGTH

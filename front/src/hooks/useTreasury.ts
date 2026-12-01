@@ -4,8 +4,8 @@ import { useReadContracts } from "wagmi";
 import { socialTokenContract } from "@/config/socialTokenContract";
 import { usdcContract } from "@/config/usdcContract";
 
-// The treasury as SocialToken sees it, read in one multicall: its owner, the USDC it holds,
-// the part owed to SOC holders (reserve) and the part the owner may withdraw (surplus).
+// La trésorerie vue par SocialToken, lue en un seul multicall : son owner, l'USDC qu'il détient,
+// la part due aux détenteurs de SOC (réserve) et la part que l'owner peut retirer (excédent).
 export function useTreasury() {
   const reads = useReadContracts({
     contracts: [

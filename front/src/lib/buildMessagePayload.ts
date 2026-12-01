@@ -3,7 +3,7 @@ import type { Address, Hex, PublicClient } from "viem";
 import { dmContract } from "@/config/dmContract";
 import { encryptMessage } from "@/lib/encryptMessage";
 
-// Returns null when the recipient has not published a messaging key yet.
+// Renvoie null quand le destinataire n'a pas encore publié de clé de messagerie.
 export async function buildMessagePayload(
   publicClient: PublicClient,
   recipient: Address,

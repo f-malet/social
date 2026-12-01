@@ -2,7 +2,7 @@ import type { Address } from "viem";
 import type { FeedItem } from "@/types/FeedItem";
 import type { FeedPost } from "@/types/FeedPost";
 
-// A post creation (reposter null) or a repost, located by its log in the chain.
+// Une création de post (reposter null) ou un retweet, repéré par son log dans la chaîne.
 export type FeedEntry = {
   id: bigint;
   reposter: Address | null;
@@ -11,7 +11,7 @@ export type FeedEntry = {
   logIndex: number;
 };
 
-// Most recent first, in the order the chain recorded the events.
+// Le plus récent d'abord, dans l'ordre où la chaîne a enregistré les événements.
 export function compareEntries(a: FeedEntry, b: FeedEntry): number {
   if (a.blockNumber !== b.blockNumber) {
     return a.blockNumber < b.blockNumber ? 1 : -1;

@@ -7,7 +7,7 @@ import { ConversationList } from "@/components/ConversationList";
 import { ConversationThread } from "@/components/ConversationThread";
 import { NewMessageForm } from "@/components/NewMessageForm";
 
-// The URL picks the view: /messages lists the conversations, /messages?to=0x… opens one.
+// L'URL choisit la vue : /messages liste les conversations, /messages?to=0x… en ouvre une.
 export function Inbox() {
   const to = useSearchParams().get("to");
 
@@ -22,7 +22,7 @@ export function Inbox() {
         </p>
       );
     }
-    // The key resets the message being typed when switching conversations.
+    // La key réinitialise le message en cours de saisie quand on change de conversation.
     return <ConversationThread key={to} counterpart={to} />;
   }
 

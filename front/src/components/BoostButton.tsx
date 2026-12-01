@@ -20,8 +20,8 @@ const BUTTON_CLASSES =
 
 type Step = "idle" | "signing" | "sending";
 
-// Any registered user may boost any visible tweet, their own included.
-// The 100 SOC are burned; a tweet already forward is extended by 24 hours.
+// Tout utilisateur inscrit peut mettre en avant n'importe quel tweet visible, y compris le sien.
+// Les 100 SOC sont brûlés ; un tweet déjà en avant est prolongé de 24 heures.
 export function BoostButton({ post }: { post: FeedPost }) {
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<Error | null>(null);
@@ -38,8 +38,8 @@ export function BoostButton({ post }: { post: FeedPost }) {
   const receipt = useRefreshBalancesAfter(hash);
   const queryClient = useQueryClient();
 
-  // The boosted section shows the tweet at once, without waiting for its 15 s refresh.
-  // ["boosts"] is a fixed key, so the effect runs once per confirmed boost.
+  // La section « Mis en avant » affiche le tweet tout de suite, sans attendre son rafraîchissement de 15 s.
+  // ["boosts"] est une clé fixe : l'effet ne s'exécute qu'une fois par mise en avant confirmée.
   useEffect(() => {
     if (receipt.isSuccess) {
       queryClient.invalidateQueries({ queryKey: ["boosts"] });

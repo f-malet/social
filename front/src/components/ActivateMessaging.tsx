@@ -72,7 +72,7 @@ export function ActivateMessaging({
     );
   }
 
-  // Never overwrite an existing key: messages already received would become unreadable.
+  // Ne jamais écraser une clé existante : les messages déjà reçus deviendraient illisibles.
   if (published.data.toLowerCase() !== derivedKey.toLowerCase()) {
     return (
       <p className={`${PANEL_CLASSES} text-amber-700 dark:text-amber-500`}>

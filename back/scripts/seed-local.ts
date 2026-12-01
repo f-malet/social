@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { network } from "hardhat";
 
-// Addresses written by Ignition when the contracts were deployed on the local node.
+// Adresses écrites par Ignition lors du déploiement des contrats sur le nœud local.
 const DEPLOYED_ADDRESSES = new URL(
   "../ignition/deployments/chain-31337/deployed_addresses.json",
   import.meta.url,
@@ -47,7 +47,7 @@ await (await social.connect(carol).likePost(0)).wait();
 await (await social.connect(alice).dislikePost(1)).wait();
 await (await social.connect(carol).hidePost(8)).wait();
 
-// Reposts of older posts, so they come back to the top of the feed.
+// Retweets de posts plus anciens, pour qu'ils remontent en tête du fil.
 const reposts = [
   { signer: bob, id: 0 },
   { signer: carol, id: 0 },
@@ -63,7 +63,7 @@ console.log(
   `Seeded ${authors.length} authors, ${posts.length} posts and ${reposts.length} reposts`,
 );
 
-// SOC, boosts and donations, only when the chain was deployed with ignition/modules/Local.ts.
+// SOC, mises en avant et dons, seulement si la chaîne a été déployée avec ignition/modules/Local.ts.
 const usdcAddress = addresses["LocalModule#MockUSDC"];
 const tokenAddress = addresses["LocalModule#SocialToken"];
 const boostsAddress = addresses["LocalModule#Boosts"];
@@ -78,7 +78,7 @@ if (!usdcAddress || !tokenAddress || !boostsAddress || !donationsAddress) {
   const donations = await ethers.getContractAt("Donations", donationsAddress);
   const usdcUnits = (amount: string) => ethers.parseUnits(amount, 6);
 
-  // Test USDC for everyone; carol keeps hers to try buying SOC from the front.
+  // De l'USDC de test pour tout le monde ; carol garde le sien pour essayer d'acheter des SOC depuis le front.
   for (const { signer } of authors) {
     await (await usdc.mint(signer.address, usdcUnits("1000"))).wait();
   }
@@ -92,12 +92,12 @@ if (!usdcAddress || !tokenAddress || !boostsAddress || !donationsAddress) {
     await (await token.connect(signer).buy(usdcAmount)).wait();
   }
 
-  // Bob puts alice's first tweet forward: 100 SOC burned, 0.10 USDC of surplus.
+  // Bob met en avant le premier tweet d'alice : 100 SOC brûlés, 0,10 USDC d'excédent.
   const boostPrice = await boosts.BOOST_PRICE();
   await (await token.connect(bob).approve(boostsAddress, boostPrice)).wait();
   await (await boosts.connect(bob).boost(0)).wait();
 
-  // Alice gives 100 SOC to carol: 5 burned (0.005 USDC of surplus), carol gets 95.
+  // Alice donne 100 SOC à carol : 5 brûlés (0,005 USDC d'excédent), carol en reçoit 95.
   const donation = ethers.parseUnits("100", 18);
   await (await token.connect(alice).approve(donationsAddress, donation)).wait();
   await (await donations.connect(alice).donate(carol.address, donation)).wait();

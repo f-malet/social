@@ -24,7 +24,7 @@ function WithdrawForm({ surplus }: { surplus: bigint }) {
   const [withdrawn, setWithdrawn] = useState<bigint | null>(null);
   const { queryKey: treasuryQueryKey } = useTreasury();
   const { mutate, data: hash, isPending, error } = useWriteContract();
-  // The owner may send the surplus to themself: their USDC balance changes too.
+  // L'owner peut s'envoyer l'excédent à lui-même : son solde USDC change aussi.
   const receipt = useRefreshBalancesAfter(hash, [treasuryQueryKey]);
 
   const amount = parseTokenAmount(amountText, USDC_DECIMALS, USDC_DECIMALS);
@@ -116,8 +116,8 @@ function WithdrawForm({ surplus }: { surplus: bigint }) {
   );
 }
 
-// Shown only to SocialToken's owner. Hiding it is for comfort: the contract itself
-// refuses withdrawSurplus from anyone else (onlyOwner).
+// Affiché seulement pour l'owner de SocialToken. Le masquer n'est que du confort : le contrat lui-même
+// refuse withdrawSurplus à tout autre compte (onlyOwner).
 export function TreasuryPanel() {
   const { address } = useAccount();
   const { owner, held, reserve, surplus, isError } = useTreasury();

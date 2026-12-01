@@ -55,7 +55,7 @@ function NotFound() {
   );
 }
 
-// The pseudo in the URL is matched case-insensitively by the contract.
+// Le contrat compare le pseudo de l'URL sans tenir compte de la casse.
 export function ProfilePanel({ pseudo }: { pseudo: string }) {
   const { address } = useAccount();
   const isValidPseudo = PSEUDO_PATTERN.test(pseudo);

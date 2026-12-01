@@ -47,7 +47,7 @@ export default defineConfig({
       accounts: [configVariable("BASE_SEPOLIA_PRIVATE_KEY")],
     },
   },
-  // Etherscan API V2: one key works for Basescan too.
+  // API V2 d'Etherscan : une seule clé fonctionne aussi pour Basescan.
   verify: {
     etherscan: {
       apiKey: configVariable("ETHERSCAN_API_KEY"),

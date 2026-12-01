@@ -20,7 +20,7 @@ import { donationFee } from "@/lib/socPrice";
 
 const PANEL_CLASSES =
   "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
-// 0.001 SOC, like the redeem form: keeps amounts readable.
+// 0,001 SOC, comme le formulaire de rachat : les montants restent lisibles.
 const MAX_SOC_DECIMALS = 3;
 
 type Step = "idle" | "signing" | "sending";
@@ -45,7 +45,7 @@ function DonateForm({ recipient, pseudo }: { recipient: Address; pseudo: string 
   const { soc } = useSocBalances();
   const { signPermit, isReady } = useSignPermit(socialTokenContract);
   const { mutateAsync: writeContract, data: hash } = useWriteContract();
-  // Refreshes the SOC balances, the total received and "already donated".
+  // Rafraîchit les soldes SOC, le total reçu et « déjà donné ».
   const receipt = useRefreshBalancesAfter(hash, [["donations-received"], myDonations.queryKey]);
 
   const amount = parseTokenAmount(amountText, MAX_SOC_DECIMALS, 18);

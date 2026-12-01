@@ -16,8 +16,8 @@ interface ISocial {
   function authors(address user) external view returns (string memory pseudo, bool exists, uint nbPosts);
 }
 
-// Encrypted private messages: data is encrypted client-side (libsodium crypto_box),
-// this contract only stores the X25519 public keys and emits the ciphertexts.
+// Messages privés chiffrés : les données sont chiffrées côté client (libsodium crypto_box),
+// ce contrat ne stocke que les clés publiques X25519 et émet les messages chiffrés.
 contract DM {
   ISocial public immutable social;
 
@@ -39,7 +39,7 @@ contract DM {
     emit PubKeySet(msg.sender, key);
   }
 
-  // The recipient needs the sender's public key to decrypt, so both must have one.
+  // Le destinataire a besoin de la clé publique de l'expéditeur pour déchiffrer : les deux doivent en avoir une.
   function send(address to, bytes calldata data) external {
     if (pubKeys[msg.sender] == bytes32(0)) {
       revert MissingPubKey(msg.sender);

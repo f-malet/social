@@ -18,7 +18,7 @@ async function deployFixture() {
   return { social, usdc, token, boosts, owner, alice, bob, carol };
 }
 
-// Alice and bob are registered, alice posted tweet 0, bob holds 11,000 SOC (11 USDC).
+// Alice et bob sont inscrits, alice a publié le tweet 0, bob détient 11 000 SOC (11 USDC).
 async function readyFixture() {
   const context = await deployFixture();
   const { social, usdc, token, alice, bob } = context;
@@ -31,7 +31,7 @@ async function readyFixture() {
   return context;
 }
 
-// Bob also lets Boosts burn his SOC, so he can call boost directly.
+// Bob autorise aussi Boosts à brûler ses SOC, pour pouvoir appeler boost directement.
 async function approvedFixture() {
   const context = await readyFixture();
   await context.token.connect(context.bob).approve(await context.boosts.getAddress(), ethers.MaxUint256);
@@ -213,7 +213,7 @@ describe("Boosts", function () {
     it("Should revert when the signature is invalid and nothing is approved", async function () {
       const { token, boosts, bob } = await networkHelpers.loadFixture(readyFixture);
       const deadline = (await latestTimestamp()) + 3600n;
-      // Signed for 1 SOC only: the permit fails and there is no allowance for 100 SOC.
+      // Signé pour 1 SOC seulement : le permit échoue et il n'y a pas d'autorisation pour 100 SOC.
       const signature = await signSocPermit(token, bob, await boosts.getAddress(), ONE_SOC, deadline);
 
       await expect(
@@ -282,7 +282,7 @@ describe("Boosts", function () {
       const { social, boosts, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
       await social.connect(alice).createPost("second");
       await boosts.connect(bob).boost(0);
-      // 100 extensions of tweet 1 fill the scan window: tweet 0, still active, is out of reach.
+      // 100 prolongations du tweet 1 remplissent la fenêtre de recherche : le tweet 0, encore actif, est hors de portée.
       for (let i = 0; i < 100; i++) {
         await boosts.connect(bob).boost(1);
       }

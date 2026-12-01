@@ -7,14 +7,14 @@ import type { Hash } from "viem";
 import { useWaitForTransactionReceipt } from "wagmi";
 import { useSocBalances } from "@/hooks/useSocBalances";
 
-// Waits for the transaction, then refreshes the USDC and SOC balances once,
-// with any other reads the transaction changed (otherQueryKeys).
+// Attend la transaction, puis rafraîchit une fois les soldes USDC et SOC,
+// ainsi que les autres lectures que la transaction a modifiées (otherQueryKeys).
 export function useRefreshBalancesAfter(hash: Hash | undefined, otherQueryKeys: QueryKey[] = []) {
   const queryClient = useQueryClient();
   const { queryKey } = useSocBalances();
   const receipt = useWaitForTransactionReceipt({ hash });
-  // The balances' queryKey is a new array on each render: without this, the effect
-  // would refresh the balances again after every refresh.
+  // Le queryKey des soldes est un nouveau tableau à chaque rendu : sans ceci, l'effet
+  // rafraîchirait de nouveau les soldes après chaque rafraîchissement.
   const refreshedHash = useRef<Hash | undefined>(undefined);
 
   useEffect(() => {

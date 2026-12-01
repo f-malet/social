@@ -6,7 +6,7 @@ import { usePublicClient } from "wagmi";
 import { boostsContract } from "@/config/boostsContract";
 import { fetchActiveBoosts } from "@/lib/fetchActiveBoosts";
 
-// Also makes an expired boost disappear within 15 s.
+// Fait aussi disparaître une mise en avant expirée en moins de 15 s.
 const REFRESH_INTERVAL_MS = 15000;
 
 export function useActiveBoosts() {

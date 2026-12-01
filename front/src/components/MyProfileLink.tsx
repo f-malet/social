@@ -5,7 +5,7 @@ import { zeroAddress } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { socialContract } from "@/config/socialContract";
 
-// Shown only once the connected account is registered, since a profile is reached by pseudo.
+// Affiché seulement quand le compte connecté est inscrit, puisqu'on accède à un profil par son pseudo.
 export function MyProfileLink() {
   const { address } = useAccount();
   const author = useReadContract({

@@ -3,7 +3,7 @@ import type { Hex } from "viem";
 import { getSodium } from "@/lib/getSodium";
 import { MAC_BYTES, NONCE_BYTES } from "@/lib/messagingRules";
 
-// Returns null when the payload is malformed or was not encrypted for this key pair.
+// Renvoie null quand le contenu est malformé ou n'a pas été chiffré pour cette paire de clés.
 export async function decryptMessage(
   data: Hex,
   otherPubKey: Hex,

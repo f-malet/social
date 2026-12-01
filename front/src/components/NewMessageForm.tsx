@@ -7,7 +7,7 @@ import { isAddress } from "viem";
 import { RecipientHint } from "@/components/RecipientHint";
 import { useRecipientStatus } from "@/hooks/useRecipientStatus";
 
-// Opens the conversation with an address; the message itself is written there.
+// Ouvre la conversation avec une adresse ; le message lui-même s'écrit là-bas.
 export function NewMessageForm() {
   const router = useRouter();
   const [recipient, setRecipient] = useState("");

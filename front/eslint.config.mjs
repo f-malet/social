@@ -5,9 +5,9 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
+  // Remplace les fichiers ignorés par défaut par eslint-config-next.
   globalIgnores([
-    // Default ignores of eslint-config-next:
+    // Fichiers ignorés par défaut par eslint-config-next :
     ".next/**",
     "out/**",
     "build/**",

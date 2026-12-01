@@ -1,6 +1,6 @@
 import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
 
-// Local chain only: USDC does not exist on a fresh Hardhat node. Never deploy it on a real network.
+// Chaîne locale uniquement : l'USDC n'existe pas sur un nœud Hardhat neuf. Ne jamais le déployer sur un vrai réseau.
 export default buildModule("MockUSDCModule", (m) => {
   const usdc = m.contract("MockUSDC");
 

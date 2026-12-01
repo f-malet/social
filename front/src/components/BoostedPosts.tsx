@@ -10,7 +10,7 @@ function formatDate(timestamp: bigint): string {
   });
 }
 
-// Not shown when no tweet is forward. A boosted tweet also keeps its place in the feed.
+// Rien ne s'affiche si aucun tweet n'est en avant. Un tweet mis en avant garde aussi sa place dans le fil.
 export function BoostedPosts() {
   const boosts = useActiveBoosts();
 

@@ -13,7 +13,7 @@ export type RecipientStatus =
   | { kind: "inactive"; pseudo: string }
   | { kind: "ready"; pseudo: string };
 
-// Tells who is behind an address and whether they can receive messages yet.
+// Indique qui se cache derrière une adresse et si cette personne peut déjà recevoir des messages.
 export function useRecipientStatus(recipient: Address | null): RecipientStatus {
   const enabled = recipient !== null;
   const author = useReadContract({
