@@ -15,3 +15,11 @@ export function socToUsdc(soc: bigint): bigint {
 
 // Same as Boosts.BOOST_PRICE: 100 SOC to put a tweet forward for 24 hours.
 export const BOOST_PRICE = 100n * ONE_SOC;
+
+// Same as Donations.DONATION_FEE_BPS: 5 % of each donation is burned.
+export const DONATION_FEE_BPS = 500n;
+
+// Rounded up, like the contract (Math.Rounding.Ceil).
+export function donationFee(amount: bigint): bigint {
+  return (amount * DONATION_FEE_BPS + 9_999n) / 10_000n;
+}

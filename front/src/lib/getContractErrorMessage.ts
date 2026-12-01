@@ -25,7 +25,6 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   MessageTooLong: "Le message est trop long.",
   EmptyDonation: "Le don doit être supérieur à 0.",
   CannotDonateToSelf: "Tu ne peux pas te faire un don à toi-même.",
-  DonationTransferFailed: "Le destinataire a refusé le don.",
   EmptyPurchase: "Le montant doit être supérieur à 0.",
   EmptyRedemption: "Le montant doit être supérieur à 0.",
   RedemptionTooSmall: "Montant trop petit pour être converti en USDC.",
