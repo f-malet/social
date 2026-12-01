@@ -1,0 +1,8 @@
+# Réglages d'IDE et d'assistants, propres à chaque poste : jamais commités.
+.idea/
+.agents/
+.claude/
+front/.claude/
+
+# Fichier npm local du back, non utilisé par le projet.
+back/.npmignore
