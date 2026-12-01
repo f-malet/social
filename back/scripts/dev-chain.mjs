@@ -86,7 +86,7 @@ try {
 Local chain ready (Ctrl+C to stop):
   Social       ${addresses["SocialModule#Social"]}
   DM           ${addresses["DMModule#DM"]}
-  Donations    ${addresses["DonationsModule#Donations"]}
+  Donations    ${addresses["LocalModule#Donations"]}
   MockUSDC     ${addresses["LocalModule#MockUSDC"]}
   SocialToken  ${addresses["LocalModule#SocialToken"]}
   Boosts       ${addresses["LocalModule#Boosts"]}

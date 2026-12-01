@@ -63,17 +63,19 @@ console.log(
   `Seeded ${authors.length} authors, ${posts.length} posts and ${reposts.length} reposts`,
 );
 
-// SOC and boosts, only when the chain was deployed with ignition/modules/Local.ts.
+// SOC, boosts and donations, only when the chain was deployed with ignition/modules/Local.ts.
 const usdcAddress = addresses["LocalModule#MockUSDC"];
 const tokenAddress = addresses["LocalModule#SocialToken"];
 const boostsAddress = addresses["LocalModule#Boosts"];
+const donationsAddress = addresses["LocalModule#Donations"];
 
-if (!usdcAddress || !tokenAddress || !boostsAddress) {
-  console.log("MockUSDC, SocialToken or Boosts not deployed (deploy ignition/modules/Local.ts): SOC seeding skipped");
+if (!usdcAddress || !tokenAddress || !boostsAddress || !donationsAddress) {
+  console.log("SOC contracts not deployed (deploy ignition/modules/Local.ts): SOC seeding skipped");
 } else {
   const usdc = await ethers.getContractAt("MockUSDC", usdcAddress);
   const token = await ethers.getContractAt("SocialToken", tokenAddress);
   const boosts = await ethers.getContractAt("Boosts", boostsAddress);
+  const donations = await ethers.getContractAt("Donations", donationsAddress);
   const usdcUnits = (amount: string) => ethers.parseUnits(amount, 6);
 
   // Test USDC for everyone; carol keeps hers to try buying SOC from the front.
@@ -95,6 +97,11 @@ if (!usdcAddress || !tokenAddress || !boostsAddress) {
   await (await token.connect(bob).approve(boostsAddress, boostPrice)).wait();
   await (await boosts.connect(bob).boost(0)).wait();
 
+  // Alice gives 100 SOC to carol: 5 burned (0.005 USDC of surplus), carol gets 95.
+  const donation = ethers.parseUnits("100", 18);
+  await (await token.connect(alice).approve(donationsAddress, donation)).wait();
+  await (await donations.connect(alice).donate(carol.address, donation)).wait();
+
   const soc = (amount: bigint) => ethers.formatUnits(amount, 18);
   const usdcText = (amount: bigint) => ethers.formatUnits(amount, 6);
   for (const { signer, pseudo } of authors) {
@@ -107,4 +114,5 @@ if (!usdcAddress || !tokenAddress || !boostsAddress) {
   );
   const active = await boosts.getActiveBoosts(3);
   console.log(`Boosted tweets: ${active.map((entry) => `#${entry.postId}`).join(", ")}`);
+  console.log(`Donations: alice → carol ${soc(await donations.donated(alice.address, carol.address))} SOC (5 % burned)`);
 }

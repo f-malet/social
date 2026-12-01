@@ -30,7 +30,7 @@ Les contrats se déploient avec Hardhat Ignition. Chaque contrat a son petit mod
 
 | Module | Rôle |
 | --- | --- |
-| `Social.ts`, `DM.ts`, `Donations.ts`, `Token.ts`, `MockUSDC.ts` | Un module par brique. `Token.ts` déploie `SocialToken` et `Boosts` et reçoit l'adresse de l'USDC en paramètre (`usdc`). |
+| `Social.ts`, `DM.ts`, `Token.ts`, `Donations.ts`, `MockUSDC.ts` | Un module par brique. `Token.ts` déploie `SocialToken` et `Boosts` et reçoit l'adresse de l'USDC en paramètre (`usdc`) ; `Donations.ts` s'appuie sur `Token.ts`. |
 | `Local.ts` | **Chaîne locale.** Déploie tout, `MockUSDC` compris, en une commande. |
 | `Deploy.ts` | **Vrais réseaux** (Base Sepolia, Base). Même module pour tous : seul le fichier de paramètres change, avec l'adresse de l'USDC de Circle sur ce réseau. |
 
@@ -94,7 +94,7 @@ npx hardhat ignition deploy ignition/modules/Local.ts --network localhost --rese
 - Répondre `y` quand Ignition demande de confirmer le déploiement.
 - `--reset` efface l'ancien état de `ignition/deployments/chain-31337/` : indispensable après chaque redémarrage du nœud, sinon Ignition croit les contrats déjà déployés sur une chaîne qui a été remise à zéro.
 - Les adresses sont affichées en fin de commande et enregistrées dans `ignition/deployments/chain-31337/deployed_addresses.json`.
-- `Local.ts` impose l'ordre Social, DM, Donations, MockUSDC, SocialToken, Boosts (option `after`). Sur un nœud neuf, les adresses sont donc toujours les mêmes (tableau de l'étape 3).
+- `Local.ts` impose l'ordre Social, DM, MockUSDC, SocialToken, Boosts, Donations (option `after`). Sur un nœud neuf, les adresses sont donc toujours les mêmes (tableau de l'étape 3).
 
 Optionnel, pour peupler la chaîne :
 
@@ -104,15 +104,16 @@ npx hardhat run scripts/seed-local.ts
 
 - Le script lit les adresses dans `deployed_addresses.json` : rien à lui passer.
 - Il crée 3 profils (alice, bob, carol), 12 tweets, des votes, un tweet masqué et 4 retweets.
-- Il donne 1 000 USDC de test à chacun ; alice achète 10 USDC de SOC, bob 5 USDC, puis bob met en avant le tweet n°0 (100 SOC brûlés).
-- Il affiche à la fin les soldes, la réserve et l'excédent de la trésorerie, et les tweets en avant :
+- Il donne 1 000 USDC de test à chacun ; alice achète 10 USDC de SOC, bob 5 USDC, puis bob met en avant le tweet n°0 (100 SOC brûlés) et alice donne 100 SOC à carol (5 brûlés, 95 reçus).
+- Il affiche à la fin les soldes, la réserve et l'excédent de la trésorerie, les tweets en avant et le don :
 
 ```
-alice  990.0 USDC, 10000.0 SOC
+alice  990.0 USDC, 9900.0 SOC
 bob    995.0 USDC, 4900.0 SOC
-carol  1000.0 USDC, 0.0 SOC
-Treasury: reserve 14.9 USDC, surplus 0.1 USDC
+carol  1000.0 USDC, 95.0 SOC
+Treasury: reserve 14.895 USDC, surplus 0.105 USDC
 Boosted tweets: #0
+Donations: alice → carol 100.0 SOC (5 % burned)
 ```
 
 Il ne se lance qu'une fois par chaîne : la seconde fois, il échoue dès l'inscription d'alice (`AlreadyRegistered`). Pour recommencer, redémarrer le nœud et redéployer.
@@ -147,10 +148,10 @@ Sur un nœud fraîchement démarré, le déploiement depuis le compte #0 donne t
 | --- | --- |
 | `Social` | `0x5FbDB2315678afecb367f032d93F642f64180aa3` |
 | `DM` | `0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512` |
-| `Donations` | `0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0` |
-| `MockUSDC` | `0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9` |
-| `SocialToken` | `0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9` |
-| `Boosts` | `0x5FC8d32690cc91D4c39d9d3abcBD16989F875707` |
+| `MockUSDC` | `0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0` |
+| `SocialToken` | `0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9` |
+| `Boosts` | `0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9` |
+| `Donations` | `0x5FC8d32690cc91D4c39d9d3abcBD16989F875707` |
 
 Puis lancer le serveur de dev :
 
