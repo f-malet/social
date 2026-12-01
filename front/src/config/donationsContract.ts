@@ -1,19 +1,12 @@
 import { appChainId } from "@/config/chain";
-import type { Address } from "viem";
+import { appDeployment } from "@/config/deployment";
 import { donationsAbi } from "@/contracts/donationsAbi";
 
-const contractAddress = process.env.NEXT_PUBLIC_DONATIONS_ADDRESS;
-
-if (!contractAddress) {
-  throw new Error("NEXT_PUBLIC_DONATIONS_ADDRESS is not defined");
-}
-
 export const donationsContract = {
-  address: contractAddress as Address,
+  address: appDeployment.donations.address,
   abi: donationsAbi,
   chainId: appChainId,
 } as const;
 
-export const donationsDeployBlock = BigInt(
-  process.env.NEXT_PUBLIC_DONATIONS_DEPLOY_BLOCK ?? "0",
-);
+// Point de départ de la lecture des événements.
+export const donationsDeployBlock = BigInt(appDeployment.donations.block);

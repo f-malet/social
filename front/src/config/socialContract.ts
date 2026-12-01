@@ -1,19 +1,12 @@
 import { appChainId } from "@/config/chain";
-import type { Address } from "viem";
+import { appDeployment } from "@/config/deployment";
 import { socialAbi } from "@/contracts/socialAbi";
 
-const contractAddress = process.env.NEXT_PUBLIC_SOCIAL_ADDRESS;
-
-if (!contractAddress) {
-  throw new Error("NEXT_PUBLIC_SOCIAL_ADDRESS is not defined");
-}
-
 export const socialContract = {
-  address: contractAddress as Address,
+  address: appDeployment.social.address,
   abi: socialAbi,
   chainId: appChainId,
 } as const;
 
-export const socialDeployBlock = BigInt(
-  process.env.NEXT_PUBLIC_SOCIAL_DEPLOY_BLOCK ?? "0",
-);
+// Point de départ de la lecture des événements.
+export const socialDeployBlock = BigInt(appDeployment.social.block);

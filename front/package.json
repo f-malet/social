@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "sync-abi": "node scripts/sync-abi.mjs"
+    "sync-abi": "node scripts/sync-abi.mjs",
+    "sync-deployments": "node scripts/sync-deployments.mjs"
   },
   "dependencies": {
     "@reown/appkit": "^1.8.24",

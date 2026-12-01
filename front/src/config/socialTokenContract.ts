@@ -1,15 +1,9 @@
 import { appChainId } from "@/config/chain";
-import type { Address } from "viem";
+import { appDeployment } from "@/config/deployment";
 import { socialTokenAbi } from "@/contracts/socialTokenAbi";
 
-const contractAddress = process.env.NEXT_PUBLIC_SOC_ADDRESS;
-
-if (!contractAddress) {
-  throw new Error("NEXT_PUBLIC_SOC_ADDRESS is not defined");
-}
-
 export const socialTokenContract = {
-  address: contractAddress as Address,
+  address: appDeployment.socialToken.address,
   abi: socialTokenAbi,
   chainId: appChainId,
 } as const;

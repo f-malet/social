@@ -1,15 +1,9 @@
 import { appChainId } from "@/config/chain";
-import type { Address } from "viem";
+import { appDeployment } from "@/config/deployment";
 import { boostsAbi } from "@/contracts/boostsAbi";
 
-const contractAddress = process.env.NEXT_PUBLIC_BOOSTS_ADDRESS;
-
-if (!contractAddress) {
-  throw new Error("NEXT_PUBLIC_BOOSTS_ADDRESS is not defined");
-}
-
 export const boostsContract = {
-  address: contractAddress as Address,
+  address: appDeployment.boosts.address,
   abi: boostsAbi,
   chainId: appChainId,
 } as const;
