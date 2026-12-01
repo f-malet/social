@@ -1,5 +1,6 @@
 import { expect } from "chai";
 import { network } from "hardhat";
+import { signSocPermit } from "./helpers/permit.js";
 
 const { ethers, networkHelpers } = await network.create();
 
@@ -35,29 +36,6 @@ async function approvedFixture() {
   const context = await readyFixture();
   await context.token.connect(context.bob).approve(await context.boosts.getAddress(), ethers.MaxUint256);
   return context;
-}
-
-// EIP-2612 signature letting `spender` use `value` SOC of `owner`, as a wallet would sign it.
-async function signSocPermit(
-  token: Awaited<ReturnType<typeof deployFixture>>["token"],
-  owner: Awaited<ReturnType<typeof ethers.getSigners>>[number],
-  spender: string,
-  value: bigint,
-  deadline: bigint,
-) {
-  const { chainId } = await ethers.provider.getNetwork();
-  const domain = { name: await token.name(), version: "1", chainId, verifyingContract: await token.getAddress() };
-  const types = {
-    Permit: [
-      { name: "owner", type: "address" },
-      { name: "spender", type: "address" },
-      { name: "value", type: "uint256" },
-      { name: "nonce", type: "uint256" },
-      { name: "deadline", type: "uint256" },
-    ],
-  };
-  const message = { owner: owner.address, spender, value, nonce: await token.nonces(owner.address), deadline };
-  return ethers.Signature.from(await owner.signTypedData(domain, types, message));
 }
 
 async function latestTimestamp() {

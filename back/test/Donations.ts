@@ -1,31 +1,63 @@
 import { expect } from "chai";
 import { network } from "hardhat";
-import { anyValue } from "@nomicfoundation/hardhat-ethers-chai-matchers/withArgs";
+import { signSocPermit } from "./helpers/permit.js";
 
 const { ethers, networkHelpers } = await network.create();
 
-const ONE_ETH = ethers.parseEther("1");
+const ONE_USDC = 1_000_000n;
+const ONE_SOC = 10n ** 18n;
+const DONATION = 100n * ONE_SOC;
+// 5 % of DONATION, burned for the treasury.
+const FEE = 5n * ONE_SOC;
 
 async function deployFixture() {
   const [owner, alice, bob, carol] = await ethers.getSigners();
   const social = await ethers.deployContract("Social");
-  const donations = await ethers.deployContract("Donations", [await social.getAddress()]);
-  return { social, donations, owner, alice, bob, carol };
+  const usdc = await ethers.deployContract("MockUSDC");
+  const token = await ethers.deployContract("SocialToken", [await usdc.getAddress()]);
+  const donations = await ethers.deployContract("Donations", [
+    await token.getAddress(),
+    await social.getAddress(),
+  ]);
+  return { social, usdc, token, donations, owner, alice, bob, carol };
 }
 
-async function authorsFixture() {
+// Alice and bob are registered, alice holds 10,000 SOC (10 USDC). Carol is not registered.
+async function readyFixture() {
   const context = await deployFixture();
-  await context.social.connect(context.alice).register("alice");
-  await context.social.connect(context.bob).register("bob");
+  const { social, usdc, token, alice, bob } = context;
+  await social.connect(alice).register("alice");
+  await social.connect(bob).register("bob");
+  await usdc.mint(alice.address, 10n * ONE_USDC);
+  await usdc.connect(alice).approve(await token.getAddress(), ethers.MaxUint256);
+  await token.connect(alice).buy(10n * ONE_USDC);
   return context;
+}
+
+// Alice also lets Donations move her SOC, so she can call donate directly.
+async function approvedFixture() {
+  const context = await readyFixture();
+  await context.token.connect(context.alice).approve(await context.donations.getAddress(), ethers.MaxUint256);
+  return context;
+}
+
+async function latestTimestamp() {
+  return BigInt(await networkHelpers.time.latest());
 }
 
 describe("Donations", function () {
   describe("deployment", function () {
-    it("Should store the Social address", async function () {
-      const { social, donations } = await networkHelpers.loadFixture(deployFixture);
+    it("Should store the token and Social addresses", async function () {
+      const { social, token, donations } = await networkHelpers.loadFixture(deployFixture);
 
+      expect(await donations.token()).to.equal(await token.getAddress());
       expect(await donations.social()).to.equal(await social.getAddress());
+    });
+
+    it("Should take a 5 % fee", async function () {
+      const { donations } = await networkHelpers.loadFixture(deployFixture);
+
+      expect(await donations.DONATION_FEE_BPS()).to.equal(500n);
     });
 
     it("Should start with no donation", async function () {
@@ -38,108 +70,162 @@ describe("Donations", function () {
   describe("donate", function () {
     describe("checks", function () {
       it("Should revert when the donation is empty", async function () {
-        const { donations, alice, bob } = await networkHelpers.loadFixture(authorsFixture);
+        const { donations, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
 
-        await expect(donations.connect(alice).donate(bob.address)).to.be.revertedWithCustomError(
+        await expect(donations.connect(alice).donate(bob.address, 0)).to.be.revertedWithCustomError(
           donations,
           "EmptyDonation",
         );
       });
 
-      it("Should revert when the donor is not registered on Social", async function () {
-        const { donations, bob, carol } = await networkHelpers.loadFixture(authorsFixture);
+      it("Should revert when the donor donates to themselves", async function () {
+        const { donations, alice } = await networkHelpers.loadFixture(approvedFixture);
 
-        await expect(donations.connect(carol).donate(bob.address, { value: ONE_ETH }))
+        await expect(
+          donations.connect(alice).donate(alice.address, DONATION),
+        ).to.be.revertedWithCustomError(donations, "CannotDonateToSelf");
+      });
+
+      it("Should revert when the donor is not registered on Social", async function () {
+        const { donations, bob, carol } = await networkHelpers.loadFixture(approvedFixture);
+
+        await expect(donations.connect(carol).donate(bob.address, DONATION))
           .to.be.revertedWithCustomError(donations, "NotRegistered")
           .withArgs(carol.address);
       });
 
       it("Should revert when the recipient is not registered on Social", async function () {
-        const { donations, alice, carol } = await networkHelpers.loadFixture(authorsFixture);
+        const { donations, alice, carol } = await networkHelpers.loadFixture(approvedFixture);
 
-        await expect(donations.connect(alice).donate(carol.address, { value: ONE_ETH }))
+        await expect(donations.connect(alice).donate(carol.address, DONATION))
           .to.be.revertedWithCustomError(donations, "NotRegistered")
           .withArgs(carol.address);
       });
 
-      it("Should revert when the donor donates to themselves", async function () {
-        const { donations, alice } = await networkHelpers.loadFixture(authorsFixture);
+      it("Should revert when Donations is not allowed to move the donor's SOC", async function () {
+        const { token, donations, alice, bob } = await networkHelpers.loadFixture(readyFixture);
 
         await expect(
-          donations.connect(alice).donate(alice.address, { value: ONE_ETH }),
-        ).to.be.revertedWithCustomError(donations, "CannotDonateToSelf");
+          donations.connect(alice).donate(bob.address, DONATION),
+        ).to.be.revertedWithCustomError(token, "ERC20InsufficientAllowance");
+      });
+
+      it("Should revert when the donor does not hold enough SOC", async function () {
+        const { token, donations, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
+
+        await expect(
+          donations.connect(alice).donate(bob.address, 20_000n * ONE_SOC),
+        ).to.be.revertedWithCustomError(token, "ERC20InsufficientBalance");
       });
     });
 
     describe("effects", function () {
-      it("Should record the total donated by the donor to the recipient", async function () {
-        const { donations, alice, bob } = await networkHelpers.loadFixture(authorsFixture);
+      it("Should record the total donated by the donor to the recipient, fee included", async function () {
+        const { donations, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
 
-        await donations.connect(alice).donate(bob.address, { value: ONE_ETH });
-        await donations.connect(alice).donate(bob.address, { value: ONE_ETH });
+        await donations.connect(alice).donate(bob.address, DONATION);
+        await donations.connect(alice).donate(bob.address, DONATION);
 
-        expect(await donations.donated(alice.address, bob.address)).to.equal(2n * ONE_ETH);
-        expect(await donations.donated(bob.address, alice.address)).to.equal(0n);
+        expect(await donations.donated(alice.address, bob.address)).to.equal(2n * DONATION);
       });
 
-      it("Should emit Donation with the donor, the recipient and the amount", async function () {
-        const { donations, alice, bob } = await networkHelpers.loadFixture(authorsFixture);
+      it("Should emit Donation with the donor, the recipient, the amount, the fee and the timestamp", async function () {
+        const { donations, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
 
-        await expect(donations.connect(alice).donate(bob.address, { value: ONE_ETH }))
-          .to.emit(donations, "Donation")
-          .withArgs(alice.address, bob.address, ONE_ETH, anyValue);
-      });
+        const tx = await donations.connect(alice).donate(bob.address, DONATION);
 
-      it("Should emit the timestamp of the block in Donation", async function () {
-        const { donations, alice, bob } = await networkHelpers.loadFixture(authorsFixture);
-
-        const tx = await donations.connect(alice).donate(bob.address, { value: ONE_ETH });
-
-        const block = await ethers.provider.getBlock("latest");
         await expect(tx)
           .to.emit(donations, "Donation")
-          .withArgs(alice.address, bob.address, ONE_ETH, BigInt(block!.timestamp));
+          .withArgs(alice.address, bob.address, DONATION, FEE, await latestTimestamp());
       });
     });
 
-    describe("interactions", function () {
-      it("Should send the whole amount to the recipient", async function () {
-        const { donations, alice, bob } = await networkHelpers.loadFixture(authorsFixture);
+    describe("transfers", function () {
+      it("Should give 95 % to the recipient and take 100 % from the donor", async function () {
+        const { token, donations, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
 
-        await expect(
-          donations.connect(alice).donate(bob.address, { value: ONE_ETH }),
-        ).to.changeEtherBalances(ethers, [alice, bob], [-ONE_ETH, ONE_ETH]);
+        await expect(donations.connect(alice).donate(bob.address, DONATION)).to.changeTokenBalances(
+          ethers,
+          token,
+          [alice, bob],
+          [-DONATION, DONATION - FEE],
+        );
       });
 
-      it("Should keep no ETH in the contract", async function () {
-        const { donations, alice, bob } = await networkHelpers.loadFixture(authorsFixture);
+      it("Should burn the 5 % fee, which becomes treasury surplus", async function () {
+        const { token, donations, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
+        const supplyBefore = await token.totalSupply();
 
-        await donations.connect(alice).donate(bob.address, { value: ONE_ETH });
+        await donations.connect(alice).donate(bob.address, DONATION);
 
-        expect(await ethers.provider.getBalance(await donations.getAddress())).to.equal(0n);
+        expect(await token.totalSupply()).to.equal(supplyBefore - FEE);
+        // 5 SOC at 0.001 USDC = 0.005 USDC, in USDC units (6 decimals).
+        expect(await token.surplus()).to.equal(5_000n);
       });
 
-      it("Should revert when the recipient refuses ETH", async function () {
-        const { social, donations, alice } = await networkHelpers.loadFixture(authorsFixture);
-        const receiver = await ethers.deployContract("RejectingReceiver", [
-          await social.getAddress(),
-          "rejecter",
-        ]);
-        const receiverAddress = await receiver.getAddress();
+      it("Should keep no SOC in the contract", async function () {
+        const { token, donations, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
 
-        await expect(donations.connect(alice).donate(receiverAddress, { value: ONE_ETH }))
-          .to.be.revertedWithCustomError(donations, "DonationTransferFailed")
-          .withArgs(receiverAddress, ONE_ETH);
-        expect(await donations.donated(alice.address, receiverAddress)).to.equal(0n);
+        await donations.connect(alice).donate(bob.address, DONATION);
+
+        expect(await token.balanceOf(await donations.getAddress())).to.equal(0n);
       });
 
-      it("Should refuse ETH sent directly to the contract", async function () {
-        const { donations, alice } = await networkHelpers.loadFixture(authorsFixture);
+      it("Should round the fee up, in favour of the treasury", async function () {
+        const { token, donations, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
 
-        await expect(
-          alice.sendTransaction({ to: await donations.getAddress(), value: ONE_ETH }),
-        ).to.be.revert(ethers);
+        // 5 % of 30 units is 1.5, rounded up to 2: bob gets 28.
+        await expect(donations.connect(alice).donate(bob.address, 30n)).to.changeTokenBalances(
+          ethers,
+          token,
+          [alice, bob],
+          [-30n, 28n],
+        );
       });
+    });
+  });
+
+  describe("donateWithPermit", function () {
+    it("Should donate without any prior approve", async function () {
+      const { token, donations, alice, bob } = await networkHelpers.loadFixture(readyFixture);
+      const deadline = (await latestTimestamp()) + 3600n;
+      const signature = await signSocPermit(token, alice, await donations.getAddress(), DONATION, deadline);
+
+      await donations
+        .connect(alice)
+        .donateWithPermit(bob.address, DONATION, deadline, signature.v, signature.r, signature.s);
+
+      expect(await token.balanceOf(bob.address)).to.equal(DONATION - FEE);
+      expect(await donations.donated(alice.address, bob.address)).to.equal(DONATION);
+    });
+
+    it("Should still donate when someone already used the signature (front-running)", async function () {
+      const { token, donations, alice, bob } = await networkHelpers.loadFixture(readyFixture);
+      const donationsAddress = await donations.getAddress();
+      const deadline = (await latestTimestamp()) + 3600n;
+      const signature = await signSocPermit(token, alice, donationsAddress, DONATION, deadline);
+      await token
+        .connect(bob)
+        .permit(alice.address, donationsAddress, DONATION, deadline, signature.v, signature.r, signature.s);
+
+      await donations
+        .connect(alice)
+        .donateWithPermit(bob.address, DONATION, deadline, signature.v, signature.r, signature.s);
+
+      expect(await token.balanceOf(bob.address)).to.equal(DONATION - FEE);
+    });
+
+    it("Should revert when the signature is invalid and nothing is approved", async function () {
+      const { token, donations, alice, bob } = await networkHelpers.loadFixture(readyFixture);
+      const deadline = (await latestTimestamp()) + 3600n;
+      // Signed for 1 SOC only: the permit fails and there is no allowance for 100 SOC.
+      const signature = await signSocPermit(token, alice, await donations.getAddress(), ONE_SOC, deadline);
+
+      await expect(
+        donations
+          .connect(alice)
+          .donateWithPermit(bob.address, DONATION, deadline, signature.v, signature.r, signature.s),
+      ).to.be.revertedWithCustomError(token, "ERC20InsufficientAllowance");
     });
   });
 });
