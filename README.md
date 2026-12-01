@@ -31,7 +31,7 @@ Les contrats se déploient avec Hardhat Ignition. Chaque contrat a son petit mod
 
 | Module | Rôle |
 | --- | --- |
-| `Social.ts`, `DM.ts`, `Token.ts`, `Donations.ts`, `MockUSDC.ts` | Un module par brique. `Token.ts` déploie `SocialToken` et `Boosts` et reçoit l'adresse de l'USDC en paramètre (`usdc`) ; `Donations.ts` s'appuie sur `Token.ts`. |
+| `Social.ts`, `DM.ts`, `Token.ts`, `Donations.ts` | Un module par brique. `Token.ts` déploie `SocialToken` et `Boosts` et reçoit l'adresse de l'USDC en paramètre (`usdc`) ; `Donations.ts` s'appuie sur `Token.ts`. |
 | `Local.ts` | **Chaîne locale.** Déploie tout, `MockUSDC` compris, en une commande. |
 | `Deploy.ts` | **Vrais réseaux** (Base Sepolia, Base). Même module pour tous : seul le fichier de paramètres change, avec l'adresse de l'USDC de Circle sur ce réseau. |
 
