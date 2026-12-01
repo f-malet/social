@@ -38,13 +38,12 @@ Procédure complète dans le [README](README.md#déployer-sur-un-vrai-réseau-ba
 ## Hébergement du front : Vercel (décidé)
 
 - **Vercel**, décidé le 2026-11-01 : gratuit, Next.js sans modification, déploiement à chaque push, variables d'environnement séparées Preview / Production. Le plan Hobby est réservé au non commercial, à vérifier vu les dons.
-- **GitHub Pages écarté** : il ne sert que des fichiers statiques, alors que l'envoi de photos ([README](README.md#évolutions-prévues)) a besoin d'une route serveur Next.js (`src/app/api/...`).
+- **GitHub Pages écarté** : il ne sert que des fichiers statiques, alors que le front s'appuie sur le serveur Next.js (rendu des pages dynamiques comme `/u/[pseudo]`).
 
 ## Réglages dans les tableaux de bord
 
 - **Alchemy** : la clé RPC du front est visible dans le navigateur. Utiliser une clé dédiée au front, restreinte au domaine du site, et une autre pour le déploiement.
 - **Reown** : ajouter le domaine du site dans la liste des domaines autorisés.
-- **Pinata** (quand les photos seront faites) : la clé `PINATA_JWT` va dans les variables d'environnement Vercel, **sans** préfixe `NEXT_PUBLIC_`, pour rester côté serveur.
 
 ## Avant la vraie prod sur Base
 
