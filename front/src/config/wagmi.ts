@@ -1,6 +1,7 @@
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
-import { hardhat, sepolia } from "@reown/appkit/networks";
 import type { AppKitNetwork } from "@reown/appkit/networks";
+import { http } from "viem";
+import { appChain, appChainId, rpcUrl } from "@/config/chain";
 
 const reownProjectId = process.env.NEXT_PUBLIC_REOWN_PROJECT_ID;
 
@@ -10,10 +11,14 @@ if (!reownProjectId) {
 
 export const projectId: string = reownProjectId;
 
-export const networks: [AppKitNetwork, ...AppKitNetwork[]] = [hardhat, sepolia];
+// Une seule chaîne : le wallet ne peut proposer que celle du site, et AppKit demande
+// de basculer quand l'utilisateur est sur une autre.
+export const networks: [AppKitNetwork, ...AppKitNetwork[]] = [appChain];
 
 export const wagmiAdapter = new WagmiAdapter({
   ssr: true,
   projectId,
   networks,
+  // Le RPC dédié, s'il est fourni ; sinon le RPC par défaut de la chaîne.
+  transports: rpcUrl ? { [appChainId]: http(rpcUrl) } : undefined,
 });

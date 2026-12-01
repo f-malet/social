@@ -1,4 +1,4 @@
-import { hardhat } from "@reown/appkit/networks";
+import { appChainId } from "@/config/chain";
 import type { Address } from "viem";
 import { donationsAbi } from "@/contracts/donationsAbi";
 
@@ -11,7 +11,7 @@ if (!contractAddress) {
 export const donationsContract = {
   address: contractAddress as Address,
   abi: donationsAbi,
-  chainId: hardhat.id,
+  chainId: appChainId,
 } as const;
 
 export const donationsDeployBlock = BigInt(

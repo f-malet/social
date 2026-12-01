@@ -1,4 +1,4 @@
-import { hardhat } from "@reown/appkit/networks";
+import { appChainId } from "@/config/chain";
 import type { Address } from "viem";
 import { dmAbi } from "@/contracts/dmAbi";
 
@@ -11,7 +11,7 @@ if (!contractAddress) {
 export const dmContract = {
   address: contractAddress as Address,
   abi: dmAbi,
-  chainId: hardhat.id,
+  chainId: appChainId,
 } as const;
 
 export const dmDeployBlock = BigInt(

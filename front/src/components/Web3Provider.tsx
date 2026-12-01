@@ -1,10 +1,10 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { hardhat } from "@reown/appkit/networks";
 import { createAppKit } from "@reown/appkit/react";
 import type { ReactNode } from "react";
 import { WagmiProvider } from "wagmi";
+import { appChain, siteUrl } from "@/config/chain";
 import { networks, projectId, wagmiAdapter } from "@/config/wagmi";
 
 const queryClient = new QueryClient();
@@ -13,11 +13,11 @@ createAppKit({
   adapters: [wagmiAdapter],
   projectId,
   networks,
-  defaultNetwork: hardhat,
+  defaultNetwork: appChain,
   metadata: {
     name: "Social",
     description: "A Twitter-like on the blockchain",
-    url: "http://localhost:3000",
+    url: siteUrl,
     icons: [],
   },
   features: {

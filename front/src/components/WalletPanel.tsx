@@ -1,8 +1,8 @@
 "use client";
 
-import { hardhat } from "@reown/appkit/networks";
 import { useAccount, useWriteContract } from "wagmi";
 import { BuySocForm } from "@/components/BuySocForm";
+import { isLocalChain } from "@/config/chain";
 import { RedeemSocForm } from "@/components/RedeemSocForm";
 import { usdcContract } from "@/config/usdcContract";
 import { useRefreshBalancesAfter } from "@/hooks/useRefreshBalancesAfter";
@@ -46,7 +46,7 @@ function TestUsdcButton() {
 }
 
 export function WalletPanel() {
-  const { isConnected, chainId } = useAccount();
+  const { isConnected } = useAccount();
   const { usdc, soc, isError } = useSocBalances();
 
   if (!isConnected) {
@@ -74,7 +74,7 @@ export function WalletPanel() {
       <BuySocForm />
       <hr className="border-zinc-200 dark:border-zinc-800" />
       <RedeemSocForm />
-      {chainId === hardhat.id ? (
+      {isLocalChain ? (
         <TestUsdcButton />
       ) : (
         <a
