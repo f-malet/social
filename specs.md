@@ -9,7 +9,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 ## Vue d'ensemble
 
 - L'utilisateur se connecte avec son wallet et **envoie lui-même ses transactions** (il paie son gas).
-- Aucun serveur ni base de données : le front lit directement la blockchain via RPC.
+- Aucun serveur ni base de données : le front lit directement la blockchain via RPC. Les événements sont lus par tranches de blocs (`getLogsInRanges.ts`), car les RPC limitent la plage d'un appel `eth_getLogs`.
 - Réseaux configurés : Hardhat (local, utilisé pour les tests manuels) et Sepolia.
 
 ## Back (`back/`)
@@ -190,7 +190,8 @@ Variables d'environnement requises :
 |---|---|
 | `NEXT_PUBLIC_REOWN_PROJECT_ID` | Identifiant de projet Reown |
 | `NEXT_PUBLIC_CHAIN_ID` | Chaîne visée : `31337` (Hardhat local, par défaut) ou `84532` (Base Sepolia). Lue une seule fois dans `src/config/chain.ts`, que toutes les configs de contrats, wagmi et AppKit utilisent ; le wallet ne se voit proposer que cette chaîne |
-| `NEXT_PUBLIC_RPC_URL` | RPC dédié (Alchemy), facultatif : sans lui, wagmi passe par le RPC par défaut de la chaîne |
+| `NEXT_PUBLIC_RPC_URL` | RPC du front, facultatif : sans lui, wagmi passe par le RPC par défaut de la chaîne. Sur Base Sepolia, le gateway public de Tenderly, qui accepte de grandes tranches de blocs (voir [deploiement.md](deploiement.md#lecture-des-événements--le-choix-du-rpc)) |
+| `NEXT_PUBLIC_LOGS_BLOCK_RANGE` | Nombre de blocs lus par appel `eth_getLogs`, facultatif : illimité en local, 50 000 par défaut ailleurs, `1000000` avec Tenderly. Une tranche refusée par le RPC affiche une erreur qui nomme la plage et cette variable |
 | `NEXT_PUBLIC_SITE_URL` | Adresse du site annoncée aux wallets par Reown (défaut `http://localhost:3000`) |
 
 Les adresses des contrats et leurs blocs de déploiement (point de départ de la lecture des événements) ne sont pas des variables : `npm run sync-deployments` les lit dans `back/ignition/deployments/chain-*/` (`deployed_addresses.json`, et `journal.jsonl` pour les blocs et l'adresse de l'USDC passée à SocialToken) et génère `src/config/deployments.ts`, commité et indexé par chainId. `src/config/deployment.ts` choisit l'entrée de la chaîne visée ; sans elle, le front refuse de démarrer. Le modèle des variables, commenté, est `front/.env.example`.
