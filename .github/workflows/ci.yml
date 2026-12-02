@@ -18,9 +18,9 @@ jobs:
       run:
         working-directory: back
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -46,9 +46,9 @@ jobs:
       run:
         working-directory: front
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -57,6 +57,10 @@ jobs:
       - run: npm ci
 
       - run: npm run lint
+
+      # Les types des routes (LayoutProps, PageProps) sont générés par Next.js dans .next/, qui
+      # n'est pas commité : on les génère avant de vérifier les types.
+      - run: npx next typegen
 
       - run: npx tsc --noEmit
 
