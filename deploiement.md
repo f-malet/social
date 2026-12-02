@@ -1,6 +1,6 @@
 # Mise en production : plan
 
-Notes de la discussion du 2026-11-01, mises à jour le 2026-12-02. C'est la feuille de route pour déployer sur Base Sepolia puis sur Base, tout en gardant le fonctionnement local. Les étapes 1 à 4 sont faites ; la procédure de déploiement des contrats est dans le [README](README.md#déployer-sur-un-vrai-réseau-base-sepolia).
+Notes de la discussion du 2026-11-01, mises à jour le 2026-12-02. C'est la feuille de route pour déployer sur Base Sepolia puis sur Base, tout en gardant le fonctionnement local. Les étapes 1 à 4 sont faites et les contrats sont déployés sur Base Sepolia (2026-12-02, voir plus bas) ; la procédure de déploiement des contrats est dans le [README](README.md#déployer-sur-un-vrai-réseau-base-sepolia).
 
 ## Objectif : trois environnements en parallèle
 
@@ -53,6 +53,36 @@ Procédure complète dans le [README](README.md#déployer-sur-un-vrai-réseau-ba
 3. L'adresse de l'USDC de Circle vérifiée dans `ignition/parameters/base-sepolia.json`.
 4. `npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --parameters ignition/parameters/base-sepolia.json --verify`, jamais avec `--reset`.
 5. `npm run sync-deployments` dans `front/`, puis commiter `back/ignition/deployments/chain-84532/` et `front/src/config/deployments.ts`.
+
+## Déploiement Base Sepolia (2026-12-02)
+
+Fait avec `Deploy.ts` et `--verify`. Owner de `Social` et `SocialToken` : le compte de déploiement `0x72ce1aa1029b2c5e17e3dd2571e814838c5a9267`.
+
+| Contrat | Adresse | Bloc |
+|---|---|---|
+| Social | [`0x3fb48b58e2f218fc3FBC89805D781e530B0716d5`](https://sepolia.basescan.org/address/0x3fb48b58e2f218fc3FBC89805D781e530B0716d5#code) | 66 600 191 |
+| SocialToken | [`0x0b0549ea7970034B5C9EFb2f747bfDccAD6d557d`](https://sepolia.basescan.org/address/0x0b0549ea7970034B5C9EFb2f747bfDccAD6d557d#code) | 66 600 193 |
+| DM | [`0x6D77f2F67DA53B20d591d03e154149B3AAF3464e`](https://sepolia.basescan.org/address/0x6D77f2F67DA53B20d591d03e154149B3AAF3464e#code) | 66 600 201 |
+| Boosts | [`0xB78FCA8A23a835A6C8de0A8F478b5f89569b7eBf`](https://sepolia.basescan.org/address/0xB78FCA8A23a835A6C8de0A8F478b5f89569b7eBf#code) | 66 600 203 |
+| Donations | [`0xA7F3f8444b540A88a553EAcf1096C6e3e38Abfc9`](https://sepolia.basescan.org/address/0xA7F3f8444b540A88a553EAcf1096C6e3e38Abfc9#code) | 66 600 211 |
+| USDC (Circle, pas déployé par nous) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` | |
+
+Liaisons relues sur la chaîne : `SocialToken.usdc` est l'USDC de Circle, `Boosts` et `Donations` pointent vers ce `SocialToken` et ce `Social`, `DM` vers ce `Social`.
+
+**Vérification** : les 5 contrats sont vérifiés sur Basescan et Sourcify. Blockscout a répondu `429 Too Many Requests` (limite de son API gratuite) : sans conséquence.
+
+**Coût réel** : 0,000286 ETH pour 4,46 M de gaz (reçus des 5 transactions). 90 % du coût sont des frais L1 : Base publie les données de chaque transaction sur Ethereum, et le bytecode des contrats pèse lourd. L'exécution sur Base coûtait 0,006 gwei le gaz.
+
+| Contrat | Gaz | Frais L2 (ETH) | Frais L1 (ETH) | Total (ETH) |
+|---|---:|---:|---:|---:|
+| Social | 1 360 810 | 0,0000082 | 0,0000697 | 0,0000778 |
+| SocialToken | 1 530 711 | 0,0000092 | 0,0000941 | 0,0001033 |
+| DM | 343 453 | 0,0000021 | 0,0000215 | 0,0000235 |
+| Boosts | 685 747 | 0,0000041 | 0,0000408 | 0,0000449 |
+| Donations | 542 513 | 0,0000033 | 0,0000336 | 0,0000369 |
+| **Total** | **4 463 234** | **0,0000289** | **0,0002575** | **0,000286** |
+
+**Faucet** : celui de Coinbase Developer Platform donne 0,0001 ETH par demande, à répéter plusieurs fois. Celui d'Alchemy exige un solde et de l'activité sur le mainnet.
 
 ## Hébergement du front : Vercel (décidé)
 

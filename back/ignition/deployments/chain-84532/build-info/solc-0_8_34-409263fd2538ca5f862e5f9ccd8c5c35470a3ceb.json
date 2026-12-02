@@ -1,0 +1,49 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_34-409263fd2538ca5f862e5f9ccd8c5c35470a3ceb",
+  "solcVersion": "0.8.34",
+  "solcLongVersion": "0.8.34+commit.80d5c536",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.19.0"
+  },
+  "userSourceNameMap": {
+    "contracts/DM.sol": "project/contracts/DM.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "osaka",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/DM.sol": {
+        "content": "// SPDX-License-Identifier: UNLICENSED\npragma solidity ^0.8.34;\n\nerror NotRegistered(address caller);\nerror EmptyPubKey();\nerror MissingPubKey(address user);\nerror EmptyMessage();\nerror MessageTooLong(uint length);\n\nuint constant MAX_MESSAGE_BYTES = 4096;\n\nevent PubKeySet(address indexed user, bytes32 pubKey);\nevent Message(address indexed from, address indexed to, bytes data, uint timestamp);\n\ninterface ISocial {\n  function authors(address user) external view returns (string memory pseudo, bool exists, uint nbPosts);\n}\n\n// Messages privés chiffrés : les données sont chiffrées côté client (libsodium crypto_box),\n// ce contrat ne stocke que les clés publiques X25519 et émet les messages chiffrés.\ncontract DM {\n  ISocial public immutable social;\n\n  mapping(address => bytes32) public pubKeys;\n\n  constructor(address socialAddress) {\n    social = ISocial(socialAddress);\n  }\n\n  function setPubKey(bytes32 key) external {\n    (, bool exists, ) = social.authors(msg.sender);\n    if (!exists) {\n      revert NotRegistered(msg.sender);\n    }\n    if (key == bytes32(0)) {\n      revert EmptyPubKey();\n    }\n    pubKeys[msg.sender] = key;\n    emit PubKeySet(msg.sender, key);\n  }\n\n  // Le destinataire a besoin de la clé publique de l'expéditeur pour déchiffrer : les deux doivent en avoir une.\n  function send(address to, bytes calldata data) external {\n    if (pubKeys[msg.sender] == bytes32(0)) {\n      revert MissingPubKey(msg.sender);\n    }\n    if (pubKeys[to] == bytes32(0)) {\n      revert MissingPubKey(to);\n    }\n    if (data.length == 0) {\n      revert EmptyMessage();\n    }\n    if (data.length > MAX_MESSAGE_BYTES) {\n      revert MessageTooLong(data.length);\n    }\n    emit Message(msg.sender, to, data, block.timestamp);\n  }\n}\n"
+      }
+    }
+  }
+}
