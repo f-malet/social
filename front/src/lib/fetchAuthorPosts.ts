@@ -4,6 +4,7 @@ import { compareEntries, toFeedItems, type FeedEntry } from "@/lib/feedEntries";
 import { FEED_SIZE } from "@/lib/fetchFeed";
 import { fetchPostsByIds } from "@/lib/fetchPostsByIds";
 import type { FeedItem } from "@/types/FeedItem";
+import { getLogsInRanges } from "@/lib/getLogsInRanges";
 
 // Les derniers posts et retweets d'un auteur, le plus récent d'abord.
 // `author` est indexé dans PostCreated et `reposter` dans PostReposted.
@@ -13,18 +14,24 @@ export async function fetchAuthorPosts(
   pseudo: string,
 ): Promise<FeedItem[]> {
   const [createdLogs, repostedLogs] = await Promise.all([
-    publicClient.getContractEvents({
-      ...socialContract,
-      eventName: "PostCreated",
-      args: { author },
-      fromBlock: socialDeployBlock,
-    }),
-    publicClient.getContractEvents({
-      ...socialContract,
-      eventName: "PostReposted",
-      args: { reposter: author },
-      fromBlock: socialDeployBlock,
-    }),
+    getLogsInRanges(publicClient, socialDeployBlock, (fromBlock, toBlock) =>
+      publicClient.getContractEvents({
+        ...socialContract,
+        eventName: "PostCreated",
+        args: { author },
+        fromBlock,
+        toBlock,
+      }),
+    ),
+    getLogsInRanges(publicClient, socialDeployBlock, (fromBlock, toBlock) =>
+      publicClient.getContractEvents({
+        ...socialContract,
+        eventName: "PostReposted",
+        args: { reposter: author },
+        fromBlock,
+        toBlock,
+      }),
+    ),
   ]);
 
   const entries: FeedEntry[] = [

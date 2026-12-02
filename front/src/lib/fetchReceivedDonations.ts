@@ -1,5 +1,6 @@
 import type { Address, PublicClient } from "viem";
 import { donationsContract, donationsDeployBlock } from "@/config/donationsContract";
+import { getLogsInRanges } from "@/lib/getLogsInRanges";
 
 export type ReceivedDonations = {
   count: number;
@@ -12,12 +13,15 @@ export async function fetchReceivedDonations(
   publicClient: PublicClient,
   recipient: Address,
 ): Promise<ReceivedDonations> {
-  const logs = await publicClient.getContractEvents({
-    ...donationsContract,
-    eventName: "Donation",
-    args: { to: recipient },
-    fromBlock: donationsDeployBlock,
-  });
+  const logs = await getLogsInRanges(publicClient, donationsDeployBlock, (fromBlock, toBlock) =>
+    publicClient.getContractEvents({
+      ...donationsContract,
+      eventName: "Donation",
+      args: { to: recipient },
+      fromBlock,
+      toBlock,
+    }),
+  );
 
   return {
     count: logs.length,

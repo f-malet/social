@@ -8,6 +8,7 @@ import { SendMessageForm } from "@/components/SendMessageForm";
 import { useConversations } from "@/hooks/useConversations";
 import { useRecipientStatus } from "@/hooks/useRecipientStatus";
 import { shortAddress } from "@/lib/shortAddress";
+import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 
 function formatDate(timestamp: bigint): string {
   return new Date(Number(timestamp) * 1000).toLocaleString("fr-FR", {
@@ -26,7 +27,7 @@ function ThreadMessages({ counterpart }: { counterpart: Address }) {
   if (conversations.isError) {
     return (
       <p className="text-red-600">
-        Impossible de lire tes messages. Le nœud local est-il démarré ?
+        Impossible de lire tes messages. {getReadErrorMessage(conversations.error)}
       </p>
     );
   }

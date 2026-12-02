@@ -5,6 +5,7 @@ import { dmContract, dmDeployBlock } from "@/config/dmContract";
 import { decryptMessage } from "@/lib/decryptMessage";
 import type { Conversation } from "@/types/Conversation";
 import type { DirectMessage } from "@/types/DirectMessage";
+import { getLogsInRanges } from "@/lib/getLogsInRanges";
 
 type MessageLog = {
   id: string;
@@ -23,18 +24,24 @@ type Counterpart = {
 
 async function fetchMessageLogs(publicClient: PublicClient, me: Address): Promise<MessageLog[]> {
   const [received, sent] = await Promise.all([
-    publicClient.getContractEvents({
-      ...dmContract,
-      eventName: "Message",
-      args: { to: me },
-      fromBlock: dmDeployBlock,
-    }),
-    publicClient.getContractEvents({
-      ...dmContract,
-      eventName: "Message",
-      args: { from: me },
-      fromBlock: dmDeployBlock,
-    }),
+    getLogsInRanges(publicClient, dmDeployBlock, (fromBlock, toBlock) =>
+      publicClient.getContractEvents({
+        ...dmContract,
+        eventName: "Message",
+        args: { to: me },
+        fromBlock,
+        toBlock,
+      }),
+    ),
+    getLogsInRanges(publicClient, dmDeployBlock, (fromBlock, toBlock) =>
+      publicClient.getContractEvents({
+        ...dmContract,
+        eventName: "Message",
+        args: { from: me },
+        fromBlock,
+        toBlock,
+      }),
+    ),
   ]);
 
   // Un message envoyé à soi-même revient dans les deux requêtes.

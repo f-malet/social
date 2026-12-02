@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useConversations } from "@/hooks/useConversations";
 import { shortAddress } from "@/lib/shortAddress";
+import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 
 function formatDate(timestamp: bigint): string {
   return new Date(Number(timestamp) * 1000).toLocaleString("fr-FR", {
@@ -21,7 +22,7 @@ export function ConversationList() {
   if (conversations.isError) {
     return (
       <p className="text-red-600">
-        Impossible de lire tes messages. Le nœud local est-il démarré ?
+        Impossible de lire tes messages. {getReadErrorMessage(conversations.error)}
       </p>
     );
   }

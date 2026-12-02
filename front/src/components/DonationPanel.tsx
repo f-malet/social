@@ -17,6 +17,7 @@ import { formatTokenAmount } from "@/lib/formatTokenAmount";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { hasTooManyDecimals, parseTokenAmount } from "@/lib/parseTokenAmount";
 import { donationFee } from "@/lib/socPrice";
+import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 
 const PANEL_CLASSES =
   "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
@@ -179,7 +180,9 @@ export function DonationPanel({
         </p>
       ) : null}
       {received.isError ? (
-        <p className="text-red-600">Impossible de lire les dons.</p>
+        <p className="text-red-600">
+          Impossible de lire les dons. {getReadErrorMessage(received.error)}
+        </p>
       ) : null}
       {address && !isMe ? <DonateForm recipient={recipient} pseudo={pseudo} /> : null}
     </section>

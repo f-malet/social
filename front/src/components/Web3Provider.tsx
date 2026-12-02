@@ -6,8 +6,20 @@ import type { ReactNode } from "react";
 import { WagmiProvider } from "wagmi";
 import { appChain, siteUrl } from "@/config/chain";
 import { networks, projectId, wagmiAdapter } from "@/config/wagmi";
+import { LogsRangeError } from "@/lib/getLogsInRanges";
 
-const queryClient = new QueryClient();
+const MAX_READ_RETRIES = 3;
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Une plage refusée par le fournisseur RPC le restera : on affiche l'erreur tout de suite.
+      // Les autres erreurs (réseau, nœud lent) gardent leurs nouveaux essais.
+      retry: (failureCount, error) =>
+        !(error instanceof LogsRangeError) && failureCount < MAX_READ_RETRIES,
+    },
+  },
+});
 
 createAppKit({
   adapters: [wagmiAdapter],

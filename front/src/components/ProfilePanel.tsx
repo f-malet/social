@@ -10,6 +10,7 @@ import { socialContract } from "@/config/socialContract";
 import { useAuthorPosts } from "@/hooks/useAuthorPosts";
 import { PSEUDO_PATTERN } from "@/lib/pseudoRules";
 import { shortAddress } from "@/lib/shortAddress";
+import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 
 const PANEL_CLASSES =
   "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
@@ -22,11 +23,7 @@ function AuthorPosts({ author, pseudo }: { author: Address; pseudo: string }) {
   }
 
   if (posts.isError) {
-    return (
-      <p className="text-red-600">
-        Impossible de lire la blockchain. Le nœud local est-il démarré ?
-      </p>
-    );
+    return <p className="text-red-600">{getReadErrorMessage(posts.error)}</p>;
   }
 
   if (posts.data.length === 0) {
@@ -80,7 +77,7 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
   if (owner.isError || author.isError) {
     return (
       <p className={`${PANEL_CLASSES} text-red-600`}>
-        Impossible de lire la blockchain. Le nœud local est-il démarré ?
+        {getReadErrorMessage(owner.error ?? author.error)}
       </p>
     );
   }

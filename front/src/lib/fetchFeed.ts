@@ -4,6 +4,7 @@ import { compareEntries, toFeedItems, type FeedEntry } from "@/lib/feedEntries";
 import { fetchPostsByIds } from "@/lib/fetchPostsByIds";
 import { fetchPseudos } from "@/lib/fetchPseudos";
 import type { FeedItem } from "@/types/FeedItem";
+import { getLogsInRanges } from "@/lib/getLogsInRanges";
 
 export const FEED_SIZE = 10;
 
@@ -30,17 +31,23 @@ export async function fetchFeed(publicClient: PublicClient): Promise<FeedItem[]>
   }
 
   const [createdLogs, repostedLogs] = await Promise.all([
-    publicClient.getContractEvents({
-      ...socialContract,
-      eventName: "PostCreated",
-      args: { id: latestIds },
-      fromBlock: socialDeployBlock,
-    }),
-    publicClient.getContractEvents({
-      ...socialContract,
-      eventName: "PostReposted",
-      fromBlock: socialDeployBlock,
-    }),
+    getLogsInRanges(publicClient, socialDeployBlock, (fromBlock, toBlock) =>
+      publicClient.getContractEvents({
+        ...socialContract,
+        eventName: "PostCreated",
+        args: { id: latestIds },
+        fromBlock,
+        toBlock,
+      }),
+    ),
+    getLogsInRanges(publicClient, socialDeployBlock, (fromBlock, toBlock) =>
+      publicClient.getContractEvents({
+        ...socialContract,
+        eventName: "PostReposted",
+        fromBlock,
+        toBlock,
+      }),
+    ),
   ]);
 
   const entries: FeedEntry[] = [

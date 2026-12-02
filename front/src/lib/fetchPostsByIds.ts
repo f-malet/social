@@ -2,6 +2,7 @@ import type { PublicClient } from "viem";
 import { socialDeployBlock, socialContract } from "@/config/socialContract";
 import { fetchPseudos } from "@/lib/fetchPseudos";
 import type { FeedPost } from "@/types/FeedPost";
+import { getLogsInRanges } from "@/lib/getLogsInRanges";
 
 // Le contenu et la date viennent de PostCreated, les votes et la visibilité de getPost.
 export async function fetchPostsByIds(
@@ -14,12 +15,15 @@ export async function fetchPostsByIds(
   }
 
   const [logs, posts] = await Promise.all([
-    publicClient.getContractEvents({
-      ...socialContract,
-      eventName: "PostCreated",
-      args: { id: uniqueIds },
-      fromBlock: socialDeployBlock,
-    }),
+    getLogsInRanges(publicClient, socialDeployBlock, (fromBlock, toBlock) =>
+      publicClient.getContractEvents({
+        ...socialContract,
+        eventName: "PostCreated",
+        args: { id: uniqueIds },
+        fromBlock,
+        toBlock,
+      }),
+    ),
     Promise.all(
       uniqueIds.map((id) => {
         return publicClient.readContract({

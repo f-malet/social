@@ -2,6 +2,7 @@
 
 import { PostCard } from "@/components/PostCard";
 import { useActiveBoosts } from "@/hooks/useActiveBoosts";
+import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 
 function formatDate(timestamp: bigint): string {
   return new Date(Number(timestamp) * 1000).toLocaleString("fr-FR", {
@@ -13,6 +14,14 @@ function formatDate(timestamp: bigint): string {
 // Rien ne s'affiche si aucun tweet n'est en avant. Un tweet mis en avant garde aussi sa place dans le fil.
 export function BoostedPosts() {
   const boosts = useActiveBoosts();
+
+  if (boosts.isError) {
+    return (
+      <p className="text-red-600">
+        Impossible de lire les tweets mis en avant. {getReadErrorMessage(boosts.error)}
+      </p>
+    );
+  }
 
   if (!boosts.isSuccess || boosts.data.length === 0) {
     return null;

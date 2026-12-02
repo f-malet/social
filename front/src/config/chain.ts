@@ -22,6 +22,16 @@ export const appChain = chain;
 export const appChainId: number = chainId;
 export const isLocalChain = appChainId === hardhat.id;
 // RPC dédié (Alchemy), facultatif : sans lui, wagmi passe par le RPC par défaut de la chaîne.
-export const rpcUrl = process.env.NEXT_PUBLIC_RPC_URL;
+export const rpcUrl = process.env.NEXT_PUBLIC_RPC_URL || undefined;
 // Adresse du site annoncée aux wallets par Reown (doit correspondre au domaine réel).
 export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
+// Plage de blocs maximale par lecture d'événements (eth_getLogs), selon le fournisseur RPC.
+// En local, aucune limite ; ailleurs, 50 000 par défaut (accepté par Tenderly et PublicNode).
+export const logsBlockRange = BigInt(
+  process.env.NEXT_PUBLIC_LOGS_BLOCK_RANGE || (isLocalChain ? "1000000000" : "50000"),
+);
+
+if (logsBlockRange < 1n) {
+  throw new Error("NEXT_PUBLIC_LOGS_BLOCK_RANGE must be at least 1");
+}
