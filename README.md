@@ -1,5 +1,7 @@
 # Social
 
+[![CI](https://github.com/f-malet/social/actions/workflows/ci.yml/badge.svg)](https://github.com/f-malet/social/actions/workflows/ci.yml)
+
 Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/`, front Next.js (wagmi + Reown AppKit) dans `front/`.
 
 Cinq contrats :

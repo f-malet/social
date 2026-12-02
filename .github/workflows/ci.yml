@@ -1,0 +1,67 @@
+# Intégration continue : à chaque push sur main (et sur chaque pull request), GitHub lance les tests
+# des contrats et les vérifications du front sur une machine neuve. Rien n'est déployé ici :
+# le déploiement des contrats reste manuel, celui du front est fait par Vercel.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Bouton « Run workflow » dans l'onglet Actions, pour relancer à la main.
+  workflow_dispatch:
+
+jobs:
+  back:
+    name: Contrats (tests, couverture, ABI)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: back
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: back/package-lock.json
+
+      # Installe exactement les versions de package-lock.json.
+      - run: npm ci
+
+      # Compile les contrats, lance tous les tests et affiche le tableau de couverture.
+      - run: npx hardhat test --coverage
+
+      # Régénère les ABI du front depuis les contrats compilés : si le résultat diffère de ce qui est
+      # commité, c'est qu'un contrat a changé sans `npm run sync-abi` côté front.
+      - name: Check that the front ABIs match the contracts
+        run: |
+          node ../front/scripts/sync-abi.mjs
+          git diff --exit-code -- ../front/src/contracts
+
+  front:
+    name: Front (lint, types, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npx tsc --noEmit
+
+      # Le build exige un identifiant Reown : une valeur factice suffit, aucun wallet n'est
+      # contacté pendant le build. La chaîne reste la chaîne locale par défaut (31337).
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_REOWN_PROJECT_ID: ci-placeholder
