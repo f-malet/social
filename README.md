@@ -4,6 +4,8 @@
 
 Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/`, front Next.js (wagmi + Reown AppKit) dans `front/`.
 
+**Démo en ligne** : https://social-rho-rose.vercel.app (Base Sepolia, contrats listés dans [deploiement.md](deploiement.md#déploiement-base-sepolia-2026-12-02)).
+
 Cinq contrats :
 
 - `Social` : profils, posts, votes, retweets et modération ;

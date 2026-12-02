@@ -86,6 +86,8 @@ Liaisons relues sur la chaîne : `SocialToken.usdc` est l'USDC de Circle, `Boost
 
 ## Hébergement du front : Vercel (décidé)
 
+**En ligne** depuis le 2026-12-02 : https://social-rho-rose.vercel.app (projet Vercel importé depuis `f-malet/social`, Root Directory `front`, variables « Production and Preview » : `NEXT_PUBLIC_REOWN_PROJECT_ID`, `NEXT_PUBLIC_CHAIN_ID=84532`, `NEXT_PUBLIC_RPC_URL` Tenderly, `NEXT_PUBLIC_LOGS_BLOCK_RANGE=1000000`, `NEXT_PUBLIC_SITE_URL`). Chaque push sur `main` redéploie.
+
 - **Vercel**, décidé le 2026-11-01 : gratuit, Next.js sans modification, déploiement à chaque push, variables d'environnement séparées Preview / Production. Le plan Hobby est réservé au non commercial, à vérifier vu les dons.
 - **GitHub Pages écarté** : il ne sert que des fichiers statiques, alors que le front s'appuie sur le serveur Next.js (rendu des pages dynamiques comme `/u/[pseudo]`).
 
