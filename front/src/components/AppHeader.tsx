@@ -15,6 +15,12 @@ export function AppHeader() {
             Social
           </Link>
           <Link
+            href="/trends"
+            className="text-sm font-medium text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-50"
+          >
+            Tendances
+          </Link>
+          <Link
             href="/messages"
             className="text-sm font-medium text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-50"
           >
