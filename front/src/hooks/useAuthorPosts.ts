@@ -7,7 +7,6 @@ import { REFRESH_INTERVAL_MS } from "@/config/chain";
 import { socialContract } from "@/config/socialContract";
 import { fetchAuthorPosts } from "@/lib/fetchAuthorPosts";
 
-
 export function useAuthorPosts(author: Address | null, pseudo: string) {
   const publicClient = usePublicClient({ chainId: socialContract.chainId });
 

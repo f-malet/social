@@ -7,7 +7,6 @@ import { REFRESH_INTERVAL_MS } from "@/config/chain";
 import { socialContract } from "@/config/socialContract";
 import { fetchFeed } from "@/lib/fetchFeed";
 
-
 export function useFeed() {
   const publicClient = usePublicClient({ chainId: socialContract.chainId });
 

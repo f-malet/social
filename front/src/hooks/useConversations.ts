@@ -3,11 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Address, PublicClient } from "viem";
 import { useAccount, usePublicClient } from "wagmi";
-import { REFRESH_INTERVAL_MS } from "@/config/chain";
 import { dmContract } from "@/config/dmContract";
 import { useMessagingKeys } from "@/hooks/useMessagingKeys";
 import { fetchConversations } from "@/lib/fetchConversations";
 
+// Une discussion se suit de plus près que le reste du site (relu toutes les minutes). La requête
+// ne tourne que quand la messagerie est activée.
+const CONVERSATIONS_REFRESH_INTERVAL_MS = 15_000;
 
 export function useConversations() {
   const { address } = useAccount();
@@ -17,7 +19,7 @@ export function useConversations() {
   return useQuery({
     queryKey: ["conversations", address],
     enabled: publicClient !== undefined && address !== undefined && keys !== null,
-    refetchInterval: REFRESH_INTERVAL_MS,
+    refetchInterval: CONVERSATIONS_REFRESH_INTERVAL_MS,
     queryFn: () => {
       return fetchConversations(
         publicClient as PublicClient,

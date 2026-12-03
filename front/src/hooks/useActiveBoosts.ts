@@ -7,7 +7,6 @@ import { REFRESH_INTERVAL_MS } from "@/config/chain";
 import { boostsContract } from "@/config/boostsContract";
 import { fetchActiveBoosts } from "@/lib/fetchActiveBoosts";
 
-
 export function useActiveBoosts() {
   const publicClient = usePublicClient({ chainId: boostsContract.chainId });
 

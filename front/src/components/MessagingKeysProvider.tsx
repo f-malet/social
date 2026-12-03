@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import type { Address } from "viem";
@@ -30,6 +31,7 @@ function subscribeToNothing() {
 export function MessagingKeysProvider({ children }: { children: ReactNode }) {
   const { address } = useAccount();
   const { signMessageAsync } = useSignMessage();
+  const queryClient = useQueryClient();
   const [unlocked, setUnlocked] = useState<UnlockedKeys | null>(null);
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -59,6 +61,9 @@ export function MessagingKeysProvider({ children }: { children: ReactNode }) {
       const derived = await deriveMessagingKeys(signature);
       saveMessagingKeys(address, derived);
       setUnlocked({ owner: address, keys: derived });
+      // Les conversations en cache peuvent dater d'une activation précédente (par exemple avant un
+      // changement de compte) : on les relit tout de suite au lieu d'attendre le prochain rafraîchissement.
+      await queryClient.invalidateQueries({ queryKey: ["conversations"] });
     } catch (unlockError) {
       setError(unlockError as Error);
     } finally {

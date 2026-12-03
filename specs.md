@@ -9,7 +9,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 ## Vue d'ensemble
 
 - L'utilisateur se connecte avec son wallet et **envoie lui-même ses transactions** (il paie son gas).
-- Aucun serveur ni base de données : le front lit directement la blockchain via RPC. Les événements sont lus par tranches de blocs (`getLogsInRanges.ts`), car les RPC limitent la plage d'un appel `eth_getLogs`. Les données sont relues toutes les minutes ; une relecture qui échoue (par exemple `429 rate limit exceeded`) est réessayée, et les données déjà affichées restent à l'écran.
+- Aucun serveur ni base de données : le front lit directement la blockchain via RPC. Les événements sont lus par tranches de blocs (`getLogsInRanges.ts`), car les RPC limitent la plage d'un appel `eth_getLogs`. Les données sont relues toutes les minutes (la messagerie toutes les 15 s) ; une relecture qui échoue (par exemple `429 rate limit exceeded`) est réessayée, et les données déjà affichées restent à l'écran.
 - Réseaux configurés : Hardhat (local, utilisé pour les tests manuels) et Sepolia.
 
 ## Back (`back/`)
@@ -277,7 +277,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 **Lecture de l'historique**
 - Events `Message` filtrés sur `to = moi` et `from = moi` depuis le bloc de déploiement de `DM` (`dmDeployBlock`), dédoublonnés (message à soi-même), triés par bloc puis index de log.
 - Pour chaque interlocuteur : clé publique lue dans `pubKeys`, pseudo actuel lu via `authors(address)`.
-- Rafraîchissement automatique toutes les minutes, et après confirmation d'un envoi.
+- Rafraîchissement automatique toutes les 15 secondes, dès l'activation de la messagerie (y compris après un changement de compte) et après confirmation d'un envoi.
 
 ### Pas encore dans le front
 
@@ -285,7 +285,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 - Pagination du fil au-delà de 10 entrées.
 - Annulation d'un retweet, retweet avec commentaire.
 - Lecture des retweets par plages de blocs : le fil lit aujourd'hui tous les `PostReposted` depuis le déploiement.
-- Messagerie : temps réel par écoute des events (aujourd'hui rafraîchissement toutes les minutes), pagination de l'historique, cache local des messages, recherche d'un destinataire par pseudo.
+- Messagerie : temps réel par écoute des events (aujourd'hui rafraîchissement toutes les 15 s), pagination de l'historique, cache local des messages, recherche d'un destinataire par pseudo.
 
 ---
 

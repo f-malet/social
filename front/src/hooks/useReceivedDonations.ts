@@ -7,7 +7,6 @@ import { REFRESH_INTERVAL_MS } from "@/config/chain";
 import { donationsContract } from "@/config/donationsContract";
 import { fetchReceivedDonations } from "@/lib/fetchReceivedDonations";
 
-
 export function useReceivedDonations(recipient: Address) {
   const publicClient = usePublicClient({ chainId: donationsContract.chainId });
 
