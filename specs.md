@@ -9,7 +9,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 ## Vue d'ensemble
 
 - L'utilisateur se connecte avec son wallet et **envoie lui-même ses transactions** (il paie son gas).
-- Aucun serveur ni base de données : le front lit directement la blockchain via RPC. Les événements sont lus par tranches de blocs (`getLogsInRanges.ts`), car les RPC limitent la plage d'un appel `eth_getLogs`.
+- Aucun serveur ni base de données : le front lit directement la blockchain via RPC. Les événements sont lus par tranches de blocs (`getLogsInRanges.ts`), car les RPC limitent la plage d'un appel `eth_getLogs`. Les données sont relues toutes les minutes ; une relecture qui échoue (par exemple `429 rate limit exceeded`) est réessayée, et les données déjà affichées restent à l'écran.
 - Réseaux configurés : Hardhat (local, utilisé pour les tests manuels) et Sepolia.
 
 ## Back (`back/`)
@@ -190,8 +190,8 @@ Variables d'environnement requises :
 |---|---|
 | `NEXT_PUBLIC_REOWN_PROJECT_ID` | Identifiant de projet Reown |
 | `NEXT_PUBLIC_CHAIN_ID` | Chaîne visée : `31337` (Hardhat local, par défaut) ou `84532` (Base Sepolia). Lue une seule fois dans `src/config/chain.ts`, que toutes les configs de contrats, wagmi et AppKit utilisent ; le wallet ne se voit proposer que cette chaîne |
-| `NEXT_PUBLIC_RPC_URL` | RPC du front, facultatif : sans lui, wagmi passe par le RPC par défaut de la chaîne. Sur Base Sepolia, le gateway public de Tenderly, qui accepte de grandes tranches de blocs (voir [deploiement.md](deploiement.md#lecture-des-événements--le-choix-du-rpc)) |
-| `NEXT_PUBLIC_LOGS_BLOCK_RANGE` | Nombre de blocs lus par appel `eth_getLogs`, facultatif : illimité en local, 50 000 par défaut ailleurs, `1000000` avec Tenderly. Une tranche refusée par le RPC affiche une erreur qui nomme la plage et cette variable |
+| `NEXT_PUBLIC_RPC_URL` | RPC du front, facultatif : sans lui, wagmi passe par le RPC par défaut de la chaîne. Sur Base Sepolia, Alchemy Pay As You Go (clé restreinte au domaine du site), qui accepte de grandes tranches de blocs sans limite de débit gênante (voir [deploiement.md](deploiement.md#lecture-des-événements--le-choix-du-rpc)) |
+| `NEXT_PUBLIC_LOGS_BLOCK_RANGE` | Nombre de blocs lus par appel `eth_getLogs`, facultatif : illimité en local, 50 000 par défaut ailleurs, `1000000` sur Base Sepolia. Une tranche refusée par le RPC affiche une erreur qui nomme la plage et cette variable |
 | `NEXT_PUBLIC_SITE_URL` | Adresse du site annoncée aux wallets par Reown (défaut `http://localhost:3000`) |
 
 Les adresses des contrats et leurs blocs de déploiement (point de départ de la lecture des événements) ne sont pas des variables : `npm run sync-deployments` les lit dans `back/ignition/deployments/chain-*/` (`deployed_addresses.json`, et `journal.jsonl` pour les blocs et l'adresse de l'USDC passée à SocialToken) et génère `src/config/deployments.ts`, commité et indexé par chainId. `src/config/deployment.ts` choisit l'entrée de la chaîne visée ; sans elle, le front refuse de démarrer. Le modèle des variables, commenté, est `front/.env.example`.
@@ -213,7 +213,7 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 
 **Fil d'actualité**
 - Affiche les 10 dernières entrées, posts et retweets mélangés, du plus récent au plus ancien (ordre des blocs puis des logs).
-- Rafraîchissement automatique toutes les 15 secondes.
+- Rafraîchissement automatique toutes les minutes.
 - Lecture : `getPostsCount` donne les 10 derniers ids, dont on lit les événements `PostCreated` ; tous les événements `PostReposted` depuis le déploiement sont lus aussi. On garde les 10 plus récents, puis on lit les posts concernés (`getPost` pour les votes et le masquage, `PostCreated` pour le texte et la date) : un retweet peut pointer vers un post plus ancien que les 10 derniers. Pseudos lus via `authors(address)`.
 - Chaque post affiche le pseudo (lien vers le profil), l'adresse raccourcie, l'id, la date (locale `fr-FR`), le texte et les compteurs 👍 / 👎 / 🔁.
 - Un retweet affiche le post d'origine sous une ligne « 🔁 @pseudo a retweeté » (lien vers le profil). Un même post peut apparaître deux fois, comme post et comme retweet.
@@ -236,11 +236,11 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 **Profil**
 - Page `/u/<pseudo>`, insensible à la casse : le pseudo de l'URL est résolu avec `getAuthorByPseudo`. Pseudo mal formé ou libre : « Profil introuvable ».
 - En-tête : pseudo (avec sa casse réelle, lu via `authors`), adresse raccourcie, nombre de posts, et bouton « Envoyer un message » (`/messages?to=…`) sauf sur son propre profil.
-- Section « Posts et retweets » : les 10 dernières entrées de l'auteur, du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter` (tous deux indexés), puis lecture des posts concernés. Mêmes cartes que le fil (votes, retweet, lien ✉️), rafraîchissement toutes les 15 secondes.
+- Section « Posts et retweets » : les 10 dernières entrées de l'auteur, du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter` (tous deux indexés), puis lecture des posts concernés. Mêmes cartes que le fil (votes, retweet, lien ✉️), rafraîchissement toutes les minutes.
 - Lien « Mon profil » dans le header, visible quand le compte connecté est inscrit.
 
 **Dons**
-- Sur chaque profil, un bloc « Dons » affiche le nombre de dons reçus et le total **net** reçu en SOC (somme des `amount − fee`) : événements `Donation` filtrés sur `to` (indexé), rafraîchissement toutes les 15 secondes.
+- Sur chaque profil, un bloc « Dons » affiche le nombre de dons reçus et le total **net** reçu en SOC (somme des `amount − fee`) : événements `Donation` filtrés sur `to` (indexé), rafraîchissement toutes les minutes.
 - Sur le profil de quelqu'un d'autre, si le compte connecté est inscrit : un champ montant en SOC (point ou virgule, 3 décimales maximum) et un bouton « Faire un don ». Sous le champ, l'aperçu « 5 % brûlés : @x reçoit N SOC », calculé comme le contrat. Le bouton n'est actif que sur le bon réseau, avec un montant valide et inférieur au solde SOC ; sinon un lien mène à la page Portefeuille.
 - Au-dessus du champ, ce que le compte connecté a déjà donné à cette personne (commission comprise), lu dans `donated(moi, destinataire)`.
 - Le don se fait en une signature (`permit` sur les SOC, spender `Donations`) puis une transaction (`donateWithPermit`). Après confirmation : message de remerciement, puis rechargement des soldes, du total reçu et de « déjà donné ».
@@ -277,7 +277,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 **Lecture de l'historique**
 - Events `Message` filtrés sur `to = moi` et `from = moi` depuis le bloc de déploiement de `DM` (`dmDeployBlock`), dédoublonnés (message à soi-même), triés par bloc puis index de log.
 - Pour chaque interlocuteur : clé publique lue dans `pubKeys`, pseudo actuel lu via `authors(address)`.
-- Rafraîchissement automatique toutes les 15 secondes, et après confirmation d'un envoi.
+- Rafraîchissement automatique toutes les minutes, et après confirmation d'un envoi.
 
 ### Pas encore dans le front
 
@@ -285,7 +285,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 - Pagination du fil au-delà de 10 entrées.
 - Annulation d'un retweet, retweet avec commentaire.
 - Lecture des retweets par plages de blocs : le fil lit aujourd'hui tous les `PostReposted` depuis le déploiement.
-- Messagerie : temps réel par écoute des events (aujourd'hui rafraîchissement toutes les 15 s), pagination de l'historique, cache local des messages, recherche d'un destinataire par pseudo.
+- Messagerie : temps réel par écoute des events (aujourd'hui rafraîchissement toutes les minutes), pagination de l'historique, cache local des messages, recherche d'un destinataire par pseudo.
 
 ---
 

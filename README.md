@@ -25,7 +25,7 @@ Cinq contrats :
   - en local, un bouton « Obtenir 100 USDC de test » (`MockUSDC.mint`) ; ailleurs, un lien vers le faucet de Circle.
 - **🚀 sous chaque tweet visible** : met le tweet en avant 24 h pour 100 SOC brûlés (signature *permit* sur les SOC, puis `boostWithPermit`). Un tweet déjà en avant est prolongé de 24 h.
 - **Bloc « Dons » des profils** : sur le profil de quelqu'un d'autre, donner des SOC (signature *permit* puis `donateWithPermit`). Un aperçu indique ce que la personne reçoit après les 5 % brûlés ; le bloc affiche le nombre de dons reçus et le total net reçu.
-- **Section « Mis en avant »** en haut de l'accueil : `getActiveBoosts(3)`, le plus récent d'abord, sans les tweets masqués depuis. Rafraîchie toutes les 15 s, une mise en avant expirée disparaît d'elle-même.
+- **Section « Mis en avant »** en haut de l'accueil : `getActiveBoosts(3)`, le plus récent d'abord, sans les tweets masqués depuis. Rafraîchie toutes les minutes, une mise en avant expirée disparaît d'elle-même.
 - **Carte « Trésorerie »** sur `/wallet`, visible seulement par l'owner de SocialToken : USDC détenus, réserve (due aux détenteurs de SOC, jamais retirable), excédent (revenu des SOC brûlés), et retrait de l'excédent vers une adresse choisie à chaque fois (`withdrawSurplus`). Masquer la carte n'est que du confort : le contrat refuse tout autre compte (`onlyOwner`).
 - Limite : la signature *permit* (v, r, s) marche avec un compte classique (MetaMask, compte importé), pas avec un *smart wallet* (Coinbase Smart Wallet, Safe).
 
@@ -137,9 +137,9 @@ Créer ou vérifier `front/.env.local`. Le modèle complet, commenté, est dans 
 ```shell
 NEXT_PUBLIC_REOWN_PROJECT_ID=<id_projet_reown>
 NEXT_PUBLIC_CHAIN_ID=31337                  # facultatif : 31337 (local) par défaut, 84532 pour Base Sepolia
-NEXT_PUBLIC_RPC_URL=                        # facultatif en local : sur Base Sepolia, https://base-sepolia.gateway.tenderly.co
+NEXT_PUBLIC_RPC_URL=                        # facultatif en local : sur Base Sepolia, https://base-sepolia.g.alchemy.com/v2/<clé> (Alchemy payant)
 NEXT_PUBLIC_SITE_URL=http://localhost:3000  # facultatif en local : l'URL Vercel une fois en ligne
-NEXT_PUBLIC_LOGS_BLOCK_RANGE=               # facultatif : blocs lus par appel eth_getLogs (illimité en local, 50 000 par défaut, 1000000 avec Tenderly)
+NEXT_PUBLIC_LOGS_BLOCK_RANGE=               # facultatif : blocs lus par appel eth_getLogs (illimité en local, 50 000 par défaut, 1000000 avec Alchemy payant ou Tenderly)
 ```
 
 Les adresses des contrats ne sont pas dans `.env.local` : le front les lit dans `front/src/config/deployments.ts`, un fichier commité, généré à partir des déploiements Ignition (adresse et bloc de déploiement de chaque contrat, pour chaque chaîne) :
@@ -256,11 +256,11 @@ npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --p
 
   ```shell
   NEXT_PUBLIC_CHAIN_ID=84532
-  NEXT_PUBLIC_RPC_URL=https://base-sepolia.gateway.tenderly.co
+  NEXT_PUBLIC_RPC_URL=https://base-sepolia.g.alchemy.com/v2/<clé>
   NEXT_PUBLIC_LOGS_BLOCK_RANGE=1000000
   ```
 
-  Le front lit les événements par tranches de `NEXT_PUBLIC_LOGS_BLOCK_RANGE` blocs, et la plupart des RPC gratuits refusent les grandes tranches (Alchemy : 10 blocs, dRPC : 100). Le choix du RPC, les mesures et la commande `curl` pour tester un fournisseur sont dans [deploiement.md](deploiement.md#lecture-des-événements--le-choix-du-rpc). Si une tranche est refusée, le site affiche un message qui nomme la plage et la variable à réduire.
+  Le front lit les événements par tranches de `NEXT_PUBLIC_LOGS_BLOCK_RANGE` blocs, et la plupart des RPC gratuits refusent les grandes tranches (Alchemy gratuit : 10 blocs, dRPC : 100) ou limitent le débit (Tenderly public). Le site en ligne utilise Alchemy Pay As You Go, avec une clé restreinte au domaine du site et une limite de dépense de 5 $ par mois. Le choix du RPC, les mesures et la commande `curl` pour tester un fournisseur sont dans [deploiement.md](deploiement.md#lecture-des-événements--le-choix-du-rpc). Si une tranche est refusée, le site affiche un message qui nomme la plage et la variable à réduire.
 
 ## Évolutions prévues
 

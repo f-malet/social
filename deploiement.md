@@ -13,26 +13,37 @@ Notes de la discussion du 2026-11-01, mises à jour le 2026-12-02. C'est la feui
 
 ## Lecture des événements : le choix du RPC
 
-Le front relit l'historique des événements depuis le bloc de déploiement (`eth_getLogs`), une fois par type d'événement. Chaque fournisseur RPC limite le nombre de blocs qu'un seul appel peut lire, et Base Sepolia produit un bloc toutes les **0,2 s** (~432 000 blocs par jour) : avec une petite limite, le nombre d'appels explose. Mesures du 2026-12-01 sur Base Sepolia, offres gratuites :
+Le front relit l'historique des événements depuis le bloc de déploiement (`eth_getLogs`), une fois par type d'événement, et rafraîchit les données toutes les minutes. Chaque fournisseur RPC limite le nombre de blocs qu'un seul appel peut lire, et Base Sepolia produit un bloc toutes les **0,2 s** (~432 000 blocs par jour) : avec une petite limite, le nombre d'appels explose. Mesures du 2026-12-01 au 2026-12-03 sur Base Sepolia :
 
 | Fournisseur | Blocs par appel | Verdict |
 |---|---|---|
-| Alchemy | 10 (documentation) | inutilisable pour les événements |
-| dRPC | 100 (« ranges over 100 blocks are not supported on free plan ») | inutilisable pour les événements |
-| `https://sepolia.base.org` | 200 | inutilisable pour les événements |
-| PublicNode (`https://base-sepolia-rpc.publicnode.com`) | 50 000 | secours |
-| Tenderly (`https://base-sepolia.gateway.tenderly.co`) | plus de 5 000 000 (20 000 résultats max par appel) | **retenu** |
+| **Alchemy Pay As You Go** (payant) | 5 000 000 et plus | **retenu** (2026-12-03) |
+| Tenderly (`https://base-sepolia.gateway.tenderly.co`, public, sans clé) | 5 000 000 et plus | secours ; limite de débit par IP (`429 rate limit exceeded` au chargement de la page) |
+| PublicNode (`https://base-sepolia-rpc.publicnode.com`) | 50 000 | secours ; historique récent seulement |
+| Alchemy gratuit | 10 | inutilisable pour les événements |
+| dRPC gratuit | 100 (« ranges over 100 blocks are not supported on free plan ») | inutilisable |
+| `https://sepolia.base.org` | 200 (« eth_getLogs is limited to a 200 range ») | inutilisable |
+| thirdweb (`https://84532.rpc.thirdweb.com`) | 1 000 | inutilisable |
+| OnFinality, BlockPI, Ankr (publics) | plage limitée ou clé obligatoire | inutilisables |
 
-**Choix pour la soutenance** : Tenderly, gratuit et sans clé, avec `NEXT_PUBLIC_LOGS_BLOCK_RANGE=1000000` (un appel couvre un peu plus de 2 jours de chaîne). Si Tenderly tombe, PublicNode avec `50000` : seules les deux variables changent sur Vercel, pas le code.
+**Pourquoi un fournisseur payant** : Tenderly convenait pour la plage, mais son gateway public limite le débit. Au chargement, le front envoie une trentaine de lectures en quelques secondes, et 4 à 6 étaient refusées en `429` (mesuré dans le navigateur le 2026-12-03). Le correctif `8470a3a` les absorbe (nouveaux essais espacés, données gardées à l'écran), mais Alchemy Pay As You Go supprime le problème : 10 000 CU/s, aucun `429` mesuré sur 17 appels au chargement.
 
-Pour vérifier un fournisseur avant de s'en servir : demander 50 000 blocs récents (ici 66 000 000 à 66 049 999, en hexadécimal) pour une adresse sans événements, pour que la réponse reste vide :
+**Alchemy Pay As You Go** :
+
+- Prix : 0,52 $ par million de CU ; un `eth_getLogs` coûte 60 CU, un chargement de page ~1 000 CU, soit ~0,0005 $.
+- **Limite de dépense : 5 $ par mois**, réglée dans le tableau de bord : au-delà, le service s'arrête au lieu de facturer.
+- **Domaines autorisés** de l'app Alchemy : `https://social-rho-rose.vercel.app` et `http://localhost:3000`. La clé est visible dans le navigateur (`NEXT_PUBLIC_RPC_URL`) ; un autre site qui l'utilise est refusé (`403`, « Origin … is not on whitelist », vérifié).
+- Réglages Vercel : `NEXT_PUBLIC_RPC_URL=https://base-sepolia.g.alchemy.com/v2/<clé>`, `NEXT_PUBLIC_LOGS_BLOCK_RANGE=1000000`.
+
+**Si Alchemy tombe ou si la limite de 5 $ est atteinte** : repasser sur Tenderly (`https://base-sepolia.gateway.tenderly.co`, même plage), ou PublicNode avec `50000`. Seules ces deux variables changent sur Vercel (puis Redeploy), pas le code.
+
+Pour vérifier un fournisseur avant de s'en servir : demander 1 000 000 de blocs (ici 65 624 992 à 66 624 991, en hexadécimal) pour une adresse sans événements, pour que la réponse reste vide :
 
 ```shell
-curl -s -X POST <url_rpc> -H 'content-type: application/json' \
-  --data '{"jsonrpc":"2.0","id":1,"method":"eth_getLogs","params":[{"address":"0x0000000000000000000000000000000000000001","fromBlock":"0x3EF1480","toBlock":"0x3EFD7CF"}]}'
+curl -s -X POST <url_rpc> -H 'content-type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"eth_getLogs","params":[{"address":"0x0000000000000000000000000000000000000001","fromBlock":"0x3E95BA0","toBlock":"0x3F89DDF"}]}'
 ```
 
-`"result":[]` : la tranche passe (Tenderly, PublicNode le 2026-12-02). Une `"error"` donne en général la limite du fournisseur (`sepolia.base.org` : « eth_getLogs is limited to a 200 range »). Attention, PublicNode ne garde que l'historique récent (rien avant le bloc 53 000 000 le 2026-12-02) : sans importance pour des contrats déployés maintenant.
+`"result":[]` : la tranche passe. Une `"error"` donne en général la limite du fournisseur (`sepolia.base.org` : « eth_getLogs is limited to a 200 range »). Attention, PublicNode ne garde que l'historique récent (rien avant le bloc 53 000 000 le 2026-12-02) : sans importance pour des contrats déployés maintenant.
 
 **Pour une vraie prod** : relire tout l'historique à chaque page ne tient pas avec du trafic. Il faudra un indexeur (Ponder, Envio, The Graph) qui lit la chaîne une fois et sert les données depuis sa base.
 
@@ -86,14 +97,15 @@ Liaisons relues sur la chaîne : `SocialToken.usdc` est l'USDC de Circle, `Boost
 
 ## Hébergement du front : Vercel (décidé)
 
-**En ligne** depuis le 2026-12-02 : https://social-rho-rose.vercel.app (projet Vercel importé depuis `f-malet/social`, Root Directory `front`, variables « Production and Preview » : `NEXT_PUBLIC_REOWN_PROJECT_ID`, `NEXT_PUBLIC_CHAIN_ID=84532`, `NEXT_PUBLIC_RPC_URL` Tenderly, `NEXT_PUBLIC_LOGS_BLOCK_RANGE=1000000`, `NEXT_PUBLIC_SITE_URL`). Chaque push sur `main` redéploie.
+**En ligne** depuis le 2026-12-02 : https://social-rho-rose.vercel.app (projet Vercel importé depuis `f-malet/social`, Root Directory `front`, variables « Production and Preview » : `NEXT_PUBLIC_REOWN_PROJECT_ID`, `NEXT_PUBLIC_CHAIN_ID=84532`, `NEXT_PUBLIC_RPC_URL` Alchemy (Tenderly jusqu'au 2026-12-03), `NEXT_PUBLIC_LOGS_BLOCK_RANGE=1000000`, `NEXT_PUBLIC_SITE_URL`). Chaque push sur `main` redéploie.
 
 - **Vercel**, décidé le 2026-11-01 : gratuit, Next.js sans modification, déploiement à chaque push, variables d'environnement séparées Preview / Production. Le plan Hobby est réservé au non commercial, à vérifier vu les dons.
 - **GitHub Pages écarté** : il ne sert que des fichiers statiques, alors que le front s'appuie sur le serveur Next.js (rendu des pages dynamiques comme `/u/[pseudo]`).
 
 ## Réglages dans les tableaux de bord
 
-- **RPC** : l'URL du RPC du front est visible dans le navigateur. Le gateway public de Tenderly n'a pas de clé, rien à protéger. Le RPC du déploiement (keystore `BASE_SEPOLIA_RPC_URL`) n'est jamais exposé : une clé Alchemy gratuite y suffit, car le déploiement ne lit pas d'événements.
+- **RPC** : l'URL du RPC du front, clé Alchemy comprise, est visible dans le navigateur. Elle est protégée par les domaines autorisés de l'app Alchemy et la limite de dépense de 5 $ par mois (voir plus haut). Le RPC du déploiement (keystore `BASE_SEPOLIA_RPC_URL`) n'est jamais exposé.
+- **Vercel** : les commits doivent être signés avec un email lié au compte GitHub, sinon le déploiement automatique est bloqué (« commit email could not be matched to a GitHub account »). Ce repo utilise l'adresse `noreply` de GitHub (`git config user.email`, local au repo).
 - **Reown** : ajouter le domaine du site dans la liste des domaines autorisés.
 
 ## Avant la vraie prod sur Base
