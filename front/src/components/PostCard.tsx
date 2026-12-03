@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { FeedPost } from "@/types/FeedPost";
 import { BoostButton } from "@/components/BoostButton";
 import { MessageAuthorLink } from "@/components/MessageAuthorLink";
+import { PostContent } from "@/components/PostContent";
 import { RepostButton } from "@/components/RepostButton";
 import { VoteButtons } from "@/components/VoteButtons";
 import { shortAddress } from "@/lib/shortAddress";
@@ -44,7 +45,7 @@ export function PostCard({ post }: { post: FeedPost }) {
         </p>
       ) : (
         <p className="mt-3 whitespace-pre-wrap break-words text-zinc-800 dark:text-zinc-200">
-          {post.content}
+          <PostContent content={post.content} />
         </p>
       )}
 

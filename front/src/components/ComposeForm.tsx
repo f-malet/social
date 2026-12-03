@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { socialContract } from "@/config/socialContract";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
+import { checkHashtags, MAX_HASHTAG_LENGTH, MAX_HASHTAGS_PER_POST } from "@/lib/hashtags";
 import { MAX_POST_LENGTH } from "@/lib/pseudoRules";
 
 export function ComposeForm() {
@@ -21,7 +22,13 @@ export function ComposeForm() {
   }, [receipt.isSuccess, queryClient]);
 
   const length = [...content].length;
-  const isValid = content.trim().length > 0 && length <= MAX_POST_LENGTH;
+  // Le contrat refuserait ces posts : on bloque avant, pour ne pas faire signer pour rien.
+  const hashtags = checkHashtags(content);
+  const isValid =
+    content.trim().length > 0 &&
+    length <= MAX_POST_LENGTH &&
+    !hashtags.tooMany &&
+    !hashtags.tooLong;
   const isBusy = isPending || receipt.isLoading;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -56,13 +63,20 @@ export function ComposeForm() {
         className="resize-none rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
       />
       <div className="flex items-center justify-between">
-        <span
-          className={
-            length > MAX_POST_LENGTH ? "text-sm text-red-600" : "text-sm text-zinc-500"
-          }
-        >
-          {length}/{MAX_POST_LENGTH}
-        </span>
+        <div className="flex items-center gap-3">
+          <span
+            className={
+              length > MAX_POST_LENGTH ? "text-sm text-red-600" : "text-sm text-zinc-500"
+            }
+          >
+            {length}/{MAX_POST_LENGTH}
+          </span>
+          {hashtags.names.length > 0 ? (
+            <span className={hashtags.tooMany ? "text-sm text-red-600" : "text-sm text-zinc-500"}>
+              {hashtags.names.length}/{MAX_HASHTAGS_PER_POST} hashtags
+            </span>
+          ) : null}
+        </div>
         <button
           type="submit"
           disabled={!isValid || isBusy}
@@ -71,6 +85,16 @@ export function ComposeForm() {
           {isBusy ? "Publication…" : "Publier"}
         </button>
       </div>
+      {hashtags.tooMany ? (
+        <p className="text-sm text-red-600">
+          {MAX_HASHTAGS_PER_POST} hashtags au maximum par post.
+        </p>
+      ) : null}
+      {hashtags.tooLong ? (
+        <p className="text-sm text-red-600">
+          Un hashtag ne peut pas dépasser {MAX_HASHTAG_LENGTH} caractères.
+        </p>
+      ) : null}
       {error ? (
         <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p>
       ) : null}

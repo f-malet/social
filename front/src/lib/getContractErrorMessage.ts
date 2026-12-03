@@ -14,6 +14,8 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   PseudoTaken: "Ce pseudo est déjà pris.",
   EmptyPost: "Le post ne peut pas être vide.",
   PostTooLong: "Le post est trop long.",
+  TooManyHashtags: "5 hashtags au maximum par post.",
+  HashtagTooLong: "Un hashtag ne peut pas dépasser 32 caractères.",
   PostNotFound: "Ce post n'existe pas.",
   AlreadyVoted: "Tu as déjà voté sur ce post.",
   CannotRepostOwnPost: "Tu ne peux pas retweeter ton propre post.",
