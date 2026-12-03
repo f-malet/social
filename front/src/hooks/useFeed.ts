@@ -3,10 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 import type { PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
+import { REFRESH_INTERVAL_MS } from "@/config/chain";
 import { socialContract } from "@/config/socialContract";
 import { fetchFeed } from "@/lib/fetchFeed";
 
-const REFRESH_INTERVAL_MS = 15000;
 
 export function useFeed() {
   const publicClient = usePublicClient({ chainId: socialContract.chainId });

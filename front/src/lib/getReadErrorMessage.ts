@@ -8,6 +8,9 @@ export function getReadErrorMessage(error: Error | null): string {
     return error.message;
   }
   const detail = error instanceof BaseError ? error.shortMessage : (error?.message ?? "");
+  if (/rate limit|too many requests/i.test(error?.message ?? "")) {
+    return "Le fournisseur RPC limite le nombre de requêtes : réessaie dans un instant.";
+  }
   if (isLocalChain) {
     return `Impossible de lire la blockchain. Le nœud local est-il démarré ? ${detail}`;
   }

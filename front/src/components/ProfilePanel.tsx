@@ -6,6 +6,7 @@ import type { Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { DonationPanel } from "@/components/DonationPanel";
 import { FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
+import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { socialContract } from "@/config/socialContract";
 import { useAuthorPosts } from "@/hooks/useAuthorPosts";
 import { PSEUDO_PATTERN } from "@/lib/pseudoRules";
@@ -22,7 +23,7 @@ function AuthorPosts({ author, pseudo }: { author: Address; pseudo: string }) {
     return <p className="text-zinc-500">Chargement des posts…</p>;
   }
 
-  if (posts.isError) {
+  if (posts.data === undefined) {
     return <p className="text-red-600">{getReadErrorMessage(posts.error)}</p>;
   }
 
@@ -31,13 +32,16 @@ function AuthorPosts({ author, pseudo }: { author: Address; pseudo: string }) {
   }
 
   return (
-    <ul className="flex flex-col gap-3">
-      {posts.data.map((item) => (
-        <li key={getFeedItemKey(item)}>
-          <FeedItemCard item={item} />
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <RefreshErrorNotice error={posts.error} />
+      <ul className="flex flex-col gap-3">
+        {posts.data.map((item) => (
+          <li key={getFeedItemKey(item)}>
+            <FeedItemCard item={item} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

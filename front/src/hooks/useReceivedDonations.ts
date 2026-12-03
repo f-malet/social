@@ -3,10 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Address, PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
+import { REFRESH_INTERVAL_MS } from "@/config/chain";
 import { donationsContract } from "@/config/donationsContract";
 import { fetchReceivedDonations } from "@/lib/fetchReceivedDonations";
 
-const REFRESH_INTERVAL_MS = 15000;
 
 export function useReceivedDonations(recipient: Address) {
   const publicClient = usePublicClient({ chainId: donationsContract.chainId });

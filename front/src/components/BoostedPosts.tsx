@@ -1,6 +1,7 @@
 "use client";
 
 import { PostCard } from "@/components/PostCard";
+import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { useActiveBoosts } from "@/hooks/useActiveBoosts";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 
@@ -15,7 +16,7 @@ function formatDate(timestamp: bigint): string {
 export function BoostedPosts() {
   const boosts = useActiveBoosts();
 
-  if (boosts.isError) {
+  if (boosts.isError && boosts.data === undefined) {
     return (
       <p className="text-red-600">
         Impossible de lire les tweets mis en avant. {getReadErrorMessage(boosts.error)}
@@ -23,13 +24,14 @@ export function BoostedPosts() {
     );
   }
 
-  if (!boosts.isSuccess || boosts.data.length === 0) {
+  if (boosts.data === undefined || boosts.data.length === 0) {
     return null;
   }
 
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Mis en avant</h2>
+      <RefreshErrorNotice error={boosts.error} />
       <ul className="flex flex-col gap-3">
         {boosts.data.map(({ post, until }) => (
           <li key={`boost-${post.id}`} className="flex flex-col gap-1">

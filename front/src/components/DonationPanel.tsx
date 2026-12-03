@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import { zeroAddress } from "viem";
 import type { Address } from "viem";
 import { useAccount, useReadContract, useWriteContract } from "wagmi";
+import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { donationsContract } from "@/config/donationsContract";
 import { socialContract } from "@/config/socialContract";
 import { socialTokenContract } from "@/config/socialTokenContract";
@@ -172,18 +173,19 @@ export function DonationPanel({
   return (
     <section className={`${PANEL_CLASSES} flex flex-col gap-3`}>
       <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Dons</h2>
-      {received.isSuccess ? (
+      {received.data !== undefined ? (
         <p>
           {received.data.count === 0
             ? "Aucun don reçu pour l'instant."
             : `${received.data.count} don${received.data.count > 1 ? "s" : ""} reçu${received.data.count > 1 ? "s" : ""}, ${formatTokenAmount(received.data.total, 18)} SOC au total.`}
         </p>
       ) : null}
-      {received.isError ? (
+      {received.isError && received.data === undefined ? (
         <p className="text-red-600">
           Impossible de lire les dons. {getReadErrorMessage(received.error)}
         </p>
       ) : null}
+      {received.data !== undefined ? <RefreshErrorNotice error={received.error} /> : null}
       {address && !isMe ? <DonateForm recipient={recipient} pseudo={pseudo} /> : null}
     </section>
   );

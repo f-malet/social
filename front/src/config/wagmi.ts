@@ -19,6 +19,10 @@ export const wagmiAdapter = new WagmiAdapter({
   ssr: true,
   projectId,
   networks,
-  // Le RPC dédié, s'il est fourni ; sinon le RPC par défaut de la chaîne.
-  transports: rpcUrl ? { [appChainId]: http(rpcUrl) } : undefined,
+  // Le RPC dédié, s'il est fourni ; sinon le RPC par défaut de la chaîne. Un RPC public limite
+  // le nombre de requêtes par seconde (429 « rate limit exceeded ») : viem réessaie alors
+  // jusqu'à 4 fois en doublant l'attente (1 s, 2 s, 4 s, 8 s), le temps que la limite retombe.
+  transports: rpcUrl
+    ? { [appChainId]: http(rpcUrl, { retryCount: 4, retryDelay: 1000 }) }
+    : undefined,
 });

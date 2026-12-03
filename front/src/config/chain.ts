@@ -21,7 +21,8 @@ export const appChain = chain;
 // L'id d'une chaîne Reown est typé string | number ; wagmi attend un nombre.
 export const appChainId: number = chainId;
 export const isLocalChain = appChainId === hardhat.id;
-// RPC dédié (Alchemy), facultatif : sans lui, wagmi passe par le RPC par défaut de la chaîne.
+// RPC dédié (Tenderly sur Base Sepolia), facultatif : sans lui, wagmi passe par le RPC par
+// défaut de la chaîne.
 export const rpcUrl = process.env.NEXT_PUBLIC_RPC_URL || undefined;
 // Adresse du site annoncée aux wallets par Reown (doit correspondre au domaine réel).
 export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -35,3 +36,7 @@ export const logsBlockRange = BigInt(
 if (logsBlockRange < 1n) {
   throw new Error("NEXT_PUBLIC_LOGS_BLOCK_RANGE must be at least 1");
 }
+
+// Intervalle de relecture des données affichées (fil, profils, boosts, dons, messages).
+// Après une transaction, les données concernées sont relues dès sa confirmation, sans attendre.
+export const REFRESH_INTERVAL_MS = 60_000;

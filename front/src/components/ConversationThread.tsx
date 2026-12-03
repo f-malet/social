@@ -4,6 +4,7 @@ import Link from "next/link";
 import { isAddressEqual } from "viem";
 import type { Address } from "viem";
 import { RecipientHint } from "@/components/RecipientHint";
+import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { SendMessageForm } from "@/components/SendMessageForm";
 import { useConversations } from "@/hooks/useConversations";
 import { useRecipientStatus } from "@/hooks/useRecipientStatus";
@@ -24,7 +25,7 @@ function ThreadMessages({ counterpart }: { counterpart: Address }) {
     return <p className="text-zinc-500">Déchiffrement de tes messages…</p>;
   }
 
-  if (conversations.isError) {
+  if (conversations.data === undefined) {
     return (
       <p className="text-red-600">
         Impossible de lire tes messages. {getReadErrorMessage(conversations.error)}
@@ -41,27 +42,30 @@ function ThreadMessages({ counterpart }: { counterpart: Address }) {
   }
 
   return (
-    <ol className="flex flex-col gap-2">
-      {conversation.messages.map((message) => (
-        <li
-          key={message.id}
-          className={`max-w-[80%] rounded-2xl px-3 py-2 ${
-            message.isMine
-              ? "self-end bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950"
-              : "self-start bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
-          }`}
-        >
-          {message.text === null ? (
-            <p className="italic opacity-70">Message illisible</p>
-          ) : (
-            <p className="whitespace-pre-wrap break-words">{message.text}</p>
-          )}
-          <time className="mt-1 block text-right text-xs opacity-60">
-            {formatDate(message.timestamp)}
-          </time>
-        </li>
-      ))}
-    </ol>
+    <div className="flex flex-col gap-2">
+      <RefreshErrorNotice error={conversations.error} />
+      <ol className="flex flex-col gap-2">
+        {conversation.messages.map((message) => (
+          <li
+            key={message.id}
+            className={`max-w-[80%] rounded-2xl px-3 py-2 ${
+              message.isMine
+                ? "self-end bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950"
+                : "self-start bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
+            }`}
+          >
+            {message.text === null ? (
+              <p className="italic opacity-70">Message illisible</p>
+            ) : (
+              <p className="whitespace-pre-wrap break-words">{message.text}</p>
+            )}
+            <time className="mt-1 block text-right text-xs opacity-60">
+              {formatDate(message.timestamp)}
+            </time>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
