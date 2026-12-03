@@ -90,7 +90,7 @@ Local chain ready (Ctrl+C to stop):
   MockUSDC     ${addresses["LocalModule#MockUSDC"]}
   SocialToken  ${addresses["LocalModule#SocialToken"]}
   Boosts       ${addresses["LocalModule#Boosts"]}
-These must match the NEXT_PUBLIC_..._ADDRESS variables in front/.env.local.
+The front reads these addresses from src/config/deployments.ts (npm run sync-deployments).
 After a restart, clear the activity data in MetaMask (stale nonces).
 `);
 } catch (error) {
