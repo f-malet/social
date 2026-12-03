@@ -19,9 +19,13 @@ error AlreadyHidden(uint id);
 error CannotRepostOwnPost(uint id);
 error AlreadyReposted(uint id, address reposter);
 error CannotRepostHiddenPost(uint id);
+error TooManyHashtags(uint count);
+error HashtagTooLong(uint length);
 
 uint constant MAX_PSEUDO_LENGTH = 12;
 uint constant MAX_POST_BYTES = 640;
+uint constant MAX_HASHTAGS_PER_POST = 5;
+uint constant MAX_HASHTAG_LENGTH = 32;
 
 event PostCreated(uint indexed id, address indexed author, string content, uint timestamp);
 event AuthorRegistered(address indexed author, string pseudo);
@@ -41,6 +45,13 @@ struct Post {
   uint nbDislikes;
 }
 
+// Une utilisation d'un hashtag : l'id du post et sa date, rangés ensemble dans un seul slot.
+// La date sert aux tendances (hashtags les plus utilisés sur une période).
+struct TaggedPost {
+  uint64 id;
+  uint64 timestamp;
+}
+
 struct Author {
   string pseudo;
   bool exists;
@@ -54,6 +65,10 @@ contract Social is Ownable {
   mapping(bytes32 => address) pseudoOwners;
   mapping(uint => mapping(address => bool)) hasVoted;
   mapping(uint => mapping(address => bool)) public hasReposted;
+  // Hashtag (en minuscules, sans #) => ses posts, du plus ancien au plus récent.
+  mapping(string => TaggedPost[]) hashtagPosts;
+  // Tous les hashtags déjà utilisés, dans l'ordre de création : un mapping ne liste pas ses clés.
+  string[] hashtags;
 
   modifier onlyRegistered() {
     if (!authors[msg.sender].exists) {
@@ -120,6 +135,15 @@ contract Social is Ownable {
     posts.push(Post(msg.sender, false, 0, 0, 0));
     authors[msg.sender].nbPosts++;
     emit PostCreated(id, msg.sender, content, block.timestamp);
+
+    string[] memory names = _extractHashtags(bytes(content));
+    for (uint i = 0; i < names.length; i++) {
+      TaggedPost[] storage tagged = hashtagPosts[names[i]];
+      if (tagged.length == 0) {
+        hashtags.push(names[i]);
+      }
+      tagged.push(TaggedPost(uint64(id), uint64(block.timestamp)));
+    }
   }
 
   function likePost(uint id) external onlyRegistered postExists(id) {
@@ -172,6 +196,42 @@ contract Social is Ownable {
   }
 
   // Insensible à la casse, comme l'unicité des pseudos ; renvoie address(0) pour un pseudo libre.
+  function getHashtagsCount() external view returns (uint) {
+    return hashtags.length;
+  }
+
+  // Les hashtags dans l'ordre de création, par pages.
+  function getHashtags(uint offset, uint limit) external view returns (string[] memory page) {
+    uint size = _pageSize(hashtags.length, offset, limit);
+    page = new string[](size);
+    for (uint i = 0; i < size; i++) {
+      page[i] = hashtags[offset + i];
+    }
+  }
+
+  function getHashtagPostsCount(string calldata name) external view returns (uint) {
+    return hashtagPosts[name].length;
+  }
+
+  // Les ids des posts d'un hashtag, du plus récent au plus ancien, par pages.
+  function getHashtagPosts(string calldata name, uint offset, uint limit) external view returns (uint[] memory ids) {
+    TaggedPost[] storage tagged = hashtagPosts[name];
+    uint size = _pageSize(tagged.length, offset, limit);
+    ids = new uint[](size);
+    for (uint i = 0; i < size; i++) {
+      ids[i] = tagged[tagged.length - 1 - offset - i].id;
+    }
+  }
+
+  // Nombre de posts d'un hashtag publiés depuis `since` (un timestamp). Les dates sont croissantes
+  // dans le tableau : on remonte depuis la fin et on s'arrête au premier post trop ancien.
+  function countHashtagPostsSince(string calldata name, uint since) external view returns (uint count) {
+    TaggedPost[] storage tagged = hashtagPosts[name];
+    for (uint i = tagged.length; i > 0 && tagged[i - 1].timestamp >= since; i--) {
+      count++;
+    }
+  }
+
   function getAuthorByPseudo(string calldata pseudo) external view returns (address) {
     return pseudoOwners[_pseudoHash(pseudo)];
   }
@@ -217,5 +277,89 @@ contract Social is Ownable {
       }
     }
     return normalized;
+  }
+
+  // Extrait les hashtags du texte, en un seul passage : un « # » en début de texte ou après un
+  // caractère qui n'est ni [A-Za-z0-9_] ni « # », suivi de [A-Za-z0-9_] avec au moins une lettre.
+  // Un hashtag collé à un caractère non ASCII (#café) est ignoré plutôt que tronqué. Les hashtags
+  // sont rendus en minuscules et sans doublon, dans l'ordre d'apparition.
+  function _extractHashtags(bytes memory content) private pure returns (string[] memory names) {
+    names = new string[](MAX_HASHTAGS_PER_POST);
+    bytes32[] memory hashes = new bytes32[](MAX_HASHTAGS_PER_POST);
+    uint count = 0;
+    uint i = 0;
+
+    while (i < content.length) {
+      bool isStart = content[i] == "#" && (i == 0 || (!_isWordChar(content[i - 1]) && content[i - 1] != "#"));
+      if (!isStart) {
+        i++;
+        continue;
+      }
+
+      uint start = i + 1;
+      uint end = start;
+      bool hasLetter = false;
+      while (end < content.length && _isWordChar(content[end])) {
+        if (_isLetter(content[end])) {
+          hasLetter = true;
+        }
+        end++;
+      }
+      i = end;
+
+      bool followedByNonAscii = end < content.length && uint8(content[end]) >= 0x80;
+      if (end == start || !hasLetter || followedByNonAscii) {
+        continue;
+      }
+      if (end - start > MAX_HASHTAG_LENGTH) {
+        revert HashtagTooLong(end - start);
+      }
+
+      bytes memory name = new bytes(end - start);
+      for (uint j = 0; j < name.length; j++) {
+        bytes1 char = content[start + j];
+        name[j] = char >= "A" && char <= "Z" ? bytes1(uint8(char) + 32) : char;
+      }
+
+      bytes32 hash = keccak256(name);
+      bool isDuplicate = false;
+      for (uint k = 0; k < count; k++) {
+        if (hashes[k] == hash) {
+          isDuplicate = true;
+          break;
+        }
+      }
+      if (isDuplicate) {
+        continue;
+      }
+      if (count == MAX_HASHTAGS_PER_POST) {
+        revert TooManyHashtags(count + 1);
+      }
+      hashes[count] = hash;
+      names[count] = string(name);
+      count++;
+    }
+
+    // Réduit le tableau au nombre de hashtags trouvés : la longueur d'un tableau en mémoire est
+    // son premier mot, et on ne fait que la diminuer.
+    assembly {
+      mstore(names, count)
+    }
+  }
+
+  function _pageSize(uint total, uint offset, uint limit) private pure returns (uint) {
+    if (offset >= total) {
+      return 0;
+    }
+    uint remaining = total - offset;
+    return remaining < limit ? remaining : limit;
+  }
+
+  function _isLetter(bytes1 char) private pure returns (bool) {
+    return (char >= "a" && char <= "z") || (char >= "A" && char <= "Z");
+  }
+
+  function _isWordChar(bytes1 char) private pure returns (bool) {
+    return _isLetter(char) || (char >= "0" && char <= "9") || char == "_";
   }
 }

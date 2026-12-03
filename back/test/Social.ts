@@ -385,6 +385,225 @@ describe("Social", function () {
         expect((await social.authors(bob.address)).nbPosts).to.equal(1n);
       });
     });
+
+    describe("hashtags", function () {
+      describe("checks", function () {
+        it("Should revert when the post has more than 5 distinct hashtags", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await expect(social.connect(alice).createPost("#a #b #c #d #e #f"))
+            .to.be.revertedWithCustomError(social, "TooManyHashtags")
+            .withArgs(6n);
+        });
+
+        it("Should accept 5 distinct hashtags with duplicates", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await social.connect(alice).createPost("#a #b #c #d #e #A #b #E");
+
+          expect(await social.getHashtags(0, 10)).to.deep.equal(["a", "b", "c", "d", "e"]);
+        });
+
+        it("Should not count ignored hashtags in the limit", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await social.connect(alice).createPost("#a #b #c #d #e #2026 #café");
+
+          expect(await social.getHashtagsCount()).to.equal(5n);
+        });
+
+        it("Should revert when a hashtag is longer than 32 characters", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await expect(social.connect(alice).createPost(`hello #${"a".repeat(33)}`))
+            .to.be.revertedWithCustomError(social, "HashtagTooLong")
+            .withArgs(33n);
+        });
+
+        it("Should accept a hashtag of 32 characters", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await social.connect(alice).createPost(`#${"a".repeat(32)}`);
+
+          expect(await social.getHashtags(0, 10)).to.deep.equal(["a".repeat(32)]);
+        });
+      });
+
+      describe("effects", function () {
+        it("Should index the post under its lowercase hashtag", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(alicePostFixture);
+
+          await social.connect(alice).createPost("gm #Web3");
+
+          expect(await social.getHashtagPosts("web3", 0, 10)).to.deep.equal([1n]);
+          expect(await social.getHashtagPostsCount("web3")).to.equal(1n);
+        });
+
+        it("Should append the post to an existing hashtag", async function () {
+          const { social, alice, bob } = await networkHelpers.loadFixture(authorsFixture);
+
+          await social.connect(alice).createPost("#web3");
+          await social.connect(bob).createPost("again #web3");
+
+          expect(await social.getHashtagPosts("web3", 0, 10)).to.deep.equal([1n, 0n]);
+          expect(await social.getHashtagsCount()).to.equal(1n);
+        });
+
+        it("Should list each new hashtag once, in order of creation", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await social.connect(alice).createPost("#base then #alyra");
+          await social.connect(alice).createPost("#web3 #base");
+
+          expect(await social.getHashtags(0, 10)).to.deep.equal(["base", "alyra", "web3"]);
+        });
+
+        it("Should index a duplicated hashtag once per post, whatever its case", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await social.connect(alice).createPost("#web3 #Web3 #WEB3 #base");
+
+          expect(await social.getHashtagPosts("web3", 0, 10)).to.deep.equal([0n]);
+          expect(await social.getHashtags(0, 10)).to.deep.equal(["web3", "base"]);
+        });
+
+        it("Should find hashtags at the start, after a new line and before punctuation", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await social.connect(alice).createPost("#start\n#line, (#base) #web3!");
+
+          expect(await social.getHashtags(0, 10)).to.deep.equal(["start", "line", "base", "web3"]);
+        });
+
+        it("Should accept digits and underscores in a hashtag with a letter", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await social.connect(alice).createPost("#web3 #2026_bilan #_x");
+
+          expect(await social.getHashtags(0, 10)).to.deep.equal(["web3", "2026_bilan", "_x"]);
+        });
+
+        it("Should ignore what is not a hashtag", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await social.connect(alice).createPost("#2026 a#b ##x #café # #_ #é post #12");
+
+          expect(await social.getHashtagsCount()).to.equal(0n);
+        });
+
+        it("Should store the timestamp of the post with the hashtag", async function () {
+          const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+          await social.connect(alice).createPost("#web3");
+
+          const block = await ethers.provider.getBlock("latest");
+          expect(await social.countHashtagPostsSince("web3", block!.timestamp)).to.equal(1n);
+          expect(await social.countHashtagPostsSince("web3", block!.timestamp + 1)).to.equal(0n);
+        });
+
+        it("Should report the gas used by createPost with and without hashtags", async function () {
+          const { social, alice, bob } = await networkHelpers.loadFixture(authorsFixture);
+
+          await social.connect(bob).createPost("warm up the author counter #web3 #base");
+          await social.connect(alice).createPost("warm up the author counter");
+          const plain = await (await social.connect(alice).createPost("gm everyone")).wait();
+          const existing = await (
+            await social.connect(alice).createPost("gm #web3 #base")
+          ).wait();
+          const fresh = await (
+            await social.connect(alice).createPost("gm #alyra #social #solidity #hardhat #viem")
+          ).wait();
+
+          console.log(
+            `      gas: no hashtag ${plain!.gasUsed}, 2 existing hashtags ${existing!.gasUsed}, ` +
+              `5 new hashtags ${fresh!.gasUsed}`,
+          );
+        });
+      });
+    });
+  });
+
+  describe("getHashtagPosts", function () {
+    async function taggedPostsFixture() {
+      const context = await aliceFixture();
+      for (const content of ["#web3 a", "#web3 b", "#web3 c"]) {
+        await context.social.connect(context.alice).createPost(content);
+      }
+      return context;
+    }
+
+    describe("effects", function () {
+      it("Should return the ids from the newest to the oldest", async function () {
+        const { social } = await networkHelpers.loadFixture(taggedPostsFixture);
+
+        expect(await social.getHashtagPosts("web3", 0, 10)).to.deep.equal([2n, 1n, 0n]);
+      });
+
+      it("Should skip offset posts and return at most limit ids", async function () {
+        const { social } = await networkHelpers.loadFixture(taggedPostsFixture);
+
+        expect(await social.getHashtagPosts("web3", 1, 1)).to.deep.equal([1n]);
+        expect(await social.getHashtagPosts("web3", 2, 10)).to.deep.equal([0n]);
+      });
+
+      it("Should return an empty list when the offset is past the end", async function () {
+        const { social } = await networkHelpers.loadFixture(taggedPostsFixture);
+
+        expect(await social.getHashtagPosts("web3", 3, 10)).to.deep.equal([]);
+      });
+
+      it("Should return nothing for an unknown hashtag", async function () {
+        const { social } = await networkHelpers.loadFixture(taggedPostsFixture);
+
+        expect(await social.getHashtagPosts("base", 0, 10)).to.deep.equal([]);
+        expect(await social.getHashtagPostsCount("base")).to.equal(0n);
+      });
+    });
+  });
+
+  describe("getHashtags", function () {
+    describe("effects", function () {
+      it("Should skip offset hashtags and return at most limit names", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        await social.connect(alice).createPost("#a #b #c");
+
+        expect(await social.getHashtags(1, 1)).to.deep.equal(["b"]);
+        expect(await social.getHashtags(2, 10)).to.deep.equal(["c"]);
+      });
+
+      it("Should return an empty list when the offset is past the end", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        await social.connect(alice).createPost("#a");
+
+        expect(await social.getHashtags(1, 10)).to.deep.equal([]);
+      });
+    });
+  });
+
+  describe("countHashtagPostsSince", function () {
+    describe("effects", function () {
+      it("Should only count the posts made since the given time", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        await social.connect(alice).createPost("old #web3");
+        await networkHelpers.time.increase(8 * 24 * 60 * 60);
+        await social.connect(alice).createPost("new #web3");
+        await social.connect(alice).createPost("newer #web3");
+
+        const now = await networkHelpers.time.latest();
+        const sevenDaysAgo = now - 7 * 24 * 60 * 60;
+        expect(await social.countHashtagPostsSince("web3", sevenDaysAgo)).to.equal(2n);
+        expect(await social.countHashtagPostsSince("web3", 0)).to.equal(3n);
+      });
+
+      it("Should return 0 for an unknown hashtag", async function () {
+        const { social } = await networkHelpers.loadFixture(aliceFixture);
+
+        expect(await social.countHashtagPostsSince("web3", 0)).to.equal(0n);
+      });
+    });
   });
 
   describe("getPost", function () {
