@@ -18,7 +18,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
 - Cinq contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)), `contracts/Donations.sol` (dons en SOC, voir [Contrat `Donations`](#contrat-donations-dons-en-soc)), `contracts/SocialToken.sol` et `contracts/Boosts.sol` (voir [Token SOC et trésorerie](#token-soc-et-trésorerie)). `contracts/mocks/MockUSDC.sol` sert seulement aux tests et à la chaîne locale.
-- Tests d'intégration TypeScript dans `test/` (181 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
+- Tests d'intégration TypeScript dans `test/` (203 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
 - Déploiement Ignition : un module par brique (`Social.ts`, `DM.ts`, `Token.ts` pour SocialToken et Boosts, `Donations.ts` qui réutilise `Token.ts`), et un module global par environnement : `Local.ts` (tout, MockUSDC compris, dans l'ordre Social, DM, MockUSDC, SocialToken, Boosts, Donations, pour des adresses fixes sur un nœud neuf ; utilisé par `npm run chain`) et `Deploy.ts` (Base Sepolia, Base ; adresse de l'USDC en paramètre). Détails dans le [README](README.md#comment-le-déploiement-est-organisé).
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
@@ -28,6 +28,8 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 |---|---|---|
 | `MAX_PSEUDO_LENGTH` | 12 | Longueur maximale d'un pseudo |
 | `MAX_POST_BYTES` | 640 | Plafond de sécurité d'un post, en octets |
+| `MAX_HASHTAGS_PER_POST` | 5 | Nombre maximal de hashtags distincts dans un post |
+| `MAX_HASHTAG_LENGTH` | 32 | Longueur maximale d'un hashtag, `#` exclu |
 
 ### Données
 
@@ -40,6 +42,9 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 | `isAdmin` | `address → bool` (public) |
 | `hasReposted` | `id → address → bool` (public) : qui a retweeté quel post |
 | `pseudoOwners` | `hash du pseudo normalisé → address` (privé) : propriétaire de chaque pseudo, `address(0)` si libre |
+| `TaggedPost` | `id` et `timestamp` (deux `uint64`, un seul slot) : un post portant un hashtag, avec sa date de publication |
+| `hashtagPosts` | `nom du hashtag → TaggedPost[]` (privé) : les posts de chaque hashtag, dans l'ordre de publication |
+| `hashtags` | Tableau des noms de hashtags (privé), dans l'ordre de création : un mapping ne permet pas de lister ses clés |
 
 Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `PostCreated`.
 
@@ -58,6 +63,11 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 | `revokeAdmin(user)` | Owner | Retire le rôle admin |
 | `getPostsCount()` | Lecture | Nombre total de posts |
 | `getPost(id)` | Lecture | Données d'un post |
+| `getHashtagsCount()` | Lecture | Nombre de hashtags distincts déjà utilisés |
+| `getHashtags(offset, limit)` | Lecture | Une page de la liste des hashtags, dans l'ordre de création |
+| `getHashtagPostsCount(name)` | Lecture | Nombre de posts d'un hashtag (nom en minuscules, sans `#`) |
+| `getHashtagPosts(name, offset, limit)` | Lecture | Une page des ids de posts d'un hashtag, du plus récent au plus ancien |
+| `countHashtagPostsSince(name, since)` | Lecture | Nombre de posts d'un hashtag publiés depuis `since` (timestamp) ; parcourt depuis la fin et s'arrête au premier plus ancien |
 | `getAuthorByPseudo(pseudo)` | Lecture | Adresse qui possède ce pseudo (insensible à la casse), `address(0)` si libre ; revert si le pseudo est mal formé |
 
 ### Règles de gestion
@@ -74,6 +84,15 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 - Non vide, 640 octets maximum côté contrat (la limite de 160 caractères est imposée par le front).
 - Le texte est émis dans `PostCreated(id, author, content, timestamp)`, jamais stocké.
 - Seuls les utilisateurs inscrits peuvent publier.
+
+**Hashtags**
+- C'est le contrat qui extrait les hashtags du texte, dans `createPost` : la signature ne change pas, rien n'est envoyé en plus et personne ne peut indexer un post sous un hashtag qu'il ne contient pas.
+- Un hashtag commence par `#` en début de texte ou après un caractère qui n'est ni `[A-Za-z0-9_]` ni `#` (`a#b` et `##b` ne comptent pas). Son nom est la suite de `[A-Za-z0-9_]` qui suit, avec au moins une lettre (`#2` reste un numéro de post). Il est ignoré s'il est collé à un caractère non ASCII (`#café` n'indexe pas `caf`).
+- Insensible à la casse : le nom est mis en minuscules (`#Web3` et `#web3` sont le même hashtag) et un hashtag répété dans un post ne compte qu'une fois.
+- 32 caractères au plus (`HashtagTooLong`) et 5 hashtags distincts au plus par post (`TooManyHashtags`) : au-delà, le post est refusé, pour borner le gas. Le front bloque avant la signature.
+- Index on-chain plutôt qu'événements : un mapping `nom → [(id, timestamp)]` se lit directement, sans parcourir des logs par tranches de blocs ni dépendre des limites des RPC. Le timestamp est stocké parce que `Post` n'a pas de date (elle n'est que dans `PostCreated`) et que les tendances comptent les posts des 7 derniers jours.
+- Coût mesuré de `createPost` : sans hashtag 69 k gas, avec 2 hashtags déjà existants 139 k, avec 5 nouveaux hashtags 465 k (un nouveau hashtag ajoute son nom à `hashtags`). Sur Base, l'essentiel du coût reste les frais L1 liés à la taille de la transaction, inchangée.
+- Limite : un post masqué reste dans l'index de ses hashtags.
 
 **Votes**
 - Un seul vote par adresse et par post, like ou dislike.
@@ -104,7 +123,7 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 
 ### Erreurs personnalisées
 
-`NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `PostNotFound`, `AlreadyVoted`, `CannotRepostOwnPost`, `CannotRepostHiddenPost`, `AlreadyReposted`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`.
+`NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `TooManyHashtags`, `HashtagTooLong`, `PostNotFound`, `AlreadyVoted`, `CannotRepostOwnPost`, `CannotRepostHiddenPost`, `AlreadyReposted`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`.
 
 ### Contrat `DM` (messagerie privée)
 
@@ -209,6 +228,7 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 **Publication**
 - Formulaire accessible aux utilisateurs inscrits, avec compteur de caractères.
 - Limite de 160 caractères, post vide refusé.
+- Compteur « n/5 hashtags » dès qu'il y a un hashtag ; au-delà de 5 hashtags distincts ou avec un hashtag de plus de 32 caractères, un message s'affiche et « Publier » est désactivé. `src/lib/hashtags.ts` reprend exactement les règles du contrat.
 - Les erreurs du contrat sont traduites en messages lisibles.
 
 **Fil d'actualité**
@@ -219,6 +239,12 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 - Un retweet affiche le post d'origine sous une ligne « 🔁 @pseudo a retweeté » (lien vers le profil). Un même post peut apparaître deux fois, comme post et comme retweet.
 - Un post masqué affiche « Ce post a été masqué. » à la place du texte.
 - États gérés : chargement, erreur de lecture (nœud local arrêté ?), fil vide.
+
+**Hashtags**
+- Dans le texte des posts, chaque hashtag est un lien vers `/tag/<nom>`, en gardant la casse écrite (`#Web3` mène à `/tag/web3`).
+- Page `/tag/<nom>`, insensible à la casse : `getHashtagPostsCount` et `getHashtagPosts(nom, 0, 10)` donnent le total et les 10 ids les plus récents, puis le texte et les compteurs sont lus comme pour le fil. Un post masqué apparaît avec « Ce post a été masqué. ». Un nom invalide (`/tag/café`, `/tag/2026`) affiche « Hashtag invalide » sans lecture. Rafraîchissement toutes les minutes et après une publication.
+- Page **Tendances** (`/trends`, lien dans le header) : les 5 hashtags les plus utilisés sur 7 jours. Lecture de la liste (`getHashtags` par pages de 100), puis `countHashtagPostsSince(nom, heure du dernier bloc − 7 jours)` pour chacun, en parallèle. L'heure de référence est celle du dernier bloc, comme dans le contrat. À égalité, le hashtag créé le plus récemment passe devant.
+- Limite connue : un post masqué compte dans les tendances.
 
 **Votes**
 - Chaque post visible affiche deux boutons 👍 / 👎 avec leurs compteurs.
@@ -282,7 +308,8 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 ### Pas encore dans le front
 
 - Changement de pseudo, masquage de post, administration des rôles.
-- Pagination du fil au-delà de 10 entrées.
+- Pagination du fil au-delà de 10 entrées, et d'une page de hashtag au-delà de 10 posts.
+- Tendances : un appel par hashtag ; avec beaucoup de hashtags, il faudra regrouper les lectures (Multicall3, absent de la chaîne Hardhat locale) ou les mettre en cache.
 - Annulation d'un retweet, retweet avec commentaire.
 - Lecture des retweets par plages de blocs : le fil lit aujourd'hui tous les `PostReposted` depuis le déploiement.
 - Messagerie : temps réel par écoute des events (aujourd'hui rafraîchissement toutes les 15 s), pagination de l'historique, cache local des messages, recherche d'un destinataire par pseudo.

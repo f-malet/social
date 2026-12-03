@@ -8,7 +8,7 @@ Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/
 
 Cinq contrats :
 
-- `Social` : profils, posts, votes, retweets et modération ;
+- `Social` : profils, posts, hashtags, votes, retweets et modération ;
 - `DM` : messagerie privée chiffrée de bout en bout ;
 - `Donations` : dons en SOC d'un auteur à un autre, 5 % brûlés au profit de la trésorerie ;
 - `SocialToken` : le token SOC, acheté et revendu en USDC à prix fixe (1 SOC = 0,001 USDC) ;
@@ -262,15 +262,13 @@ npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --p
 
   Le front lit les événements par tranches de `NEXT_PUBLIC_LOGS_BLOCK_RANGE` blocs, et la plupart des RPC gratuits refusent les grandes tranches (Alchemy gratuit : 10 blocs, dRPC : 100) ou limitent le débit (Tenderly public). Le site en ligne utilise Alchemy Pay As You Go, avec une clé restreinte au domaine du site et une limite de dépense de 5 $ par mois. Le choix du RPC, les mesures et la commande `curl` pour tester un fournisseur sont dans [deploiement.md](deploiement.md#lecture-des-événements--le-choix-du-rpc). Si une tranche est refusée, le site affiche un message qui nomme la plage et la variable à réduire.
 
-## Évolutions prévues
+## Hashtags
 
-### Hashtags et vue par hashtag
+Un post peut contenir jusqu'à 5 hashtags (`#web3`, lettres sans accent, chiffres et `_`, au moins une lettre, 32 caractères au plus, casse ignorée).
 
-Un post peut contenir des hashtags (`#web3`), et une vue dédiée affiche le fil d'un hashtag, en plus du fil général, du fil des abonnements et du profil.
-
-- Le texte d'un post n'est pas filtrable on-chain : un `string` dans un événement ne peut pas servir de filtre. Le contrat doit donc émettre un événement par hashtag, par exemple `PostTagged(bytes32 indexed tag, uint indexed id)`, où `tag` est le hash du hashtag normalisé (en minuscules).
-- Le front extrait les hashtags du texte et les passe au contrat avec le post. Le nombre de hashtags par post est limité, pour borner le gas.
-- La vue d'un hashtag lit les événements `PostTagged` filtrés par ce hash, par tranches de blocs comme le reste du fil.
+- C'est le contrat `Social` qui les extrait du texte dans `createPost` et les range dans un index on-chain : `nom → [(id du post, date)]`. Pas d'événement à parcourir : la page d'un hashtag lit directement ses derniers ids.
+- Dans le front, les hashtags sont cliquables et mènent à `/tag/<nom>`. La page **Tendances** (`/trends`) affiche les 5 hashtags les plus utilisés sur les 7 derniers jours.
+- Les règles et le coût en gas sont détaillés dans [specs.md](specs.md).
 
 ## Tests des contrats
 
