@@ -78,6 +78,28 @@ export const socialAbi = [
         "type": "uint256"
       }
     ],
+    "name": "CannotReplyToHiddenPost",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "CannotReplyToReply",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
     "name": "CannotRepostHiddenPost",
     "type": "error"
   },
@@ -90,6 +112,17 @@ export const socialAbi = [
       }
     ],
     "name": "CannotRepostOwnPost",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "CannotVoteHiddenPost",
     "type": "error"
   },
   {
@@ -237,6 +270,17 @@ export const socialAbi = [
       }
     ],
     "name": "TooManyHashtags",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
+    "name": "TooManyReplies",
     "type": "error"
   },
   {
@@ -647,9 +691,19 @@ export const socialAbi = [
             "type": "bool"
           },
           {
+            "internalType": "bool",
+            "name": "isReply",
+            "type": "bool"
+          },
+          {
             "internalType": "uint64",
             "name": "nbReposts",
             "type": "uint64"
+          },
+          {
+            "internalType": "uint16",
+            "name": "nbReplies",
+            "type": "uint16"
           },
           {
             "internalType": "uint256",
@@ -659,6 +713,11 @@ export const socialAbi = [
           {
             "internalType": "uint256",
             "name": "nbDislikes",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "parentId",
             "type": "uint256"
           }
         ],
@@ -678,6 +737,35 @@ export const socialAbi = [
         "internalType": "uint256",
         "name": "",
         "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "offset",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "limit",
+        "type": "uint256"
+      }
+    ],
+    "name": "getReplies",
+    "outputs": [
+      {
+        "internalType": "uint256[]",
+        "name": "ids",
+        "type": "uint256[]"
       }
     ],
     "stateMutability": "view",
@@ -747,6 +835,25 @@ export const socialAbi = [
         "type": "uint256"
       }
     ],
+    "name": "isPostHidden",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      }
+    ],
     "name": "likePost",
     "outputs": [],
     "stateMutability": "nonpayable",
@@ -794,6 +901,24 @@ export const socialAbi = [
   {
     "inputs": [],
     "name": "renounceOwnership",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "parentId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "string",
+        "name": "content",
+        "type": "string"
+      }
+    ],
+    "name": "replyToPost",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

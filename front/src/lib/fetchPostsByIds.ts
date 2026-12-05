@@ -5,6 +5,7 @@ import type { FeedPost } from "@/types/FeedPost";
 import { getLogsInRanges } from "@/lib/getLogsInRanges";
 
 // Le contenu et la date viennent de PostCreated, les votes et la visibilité de getPost.
+// Les parents des réponses sont lus en plus, pour leur visibilité et le pseudo de leur auteur.
 export async function fetchPostsByIds(
   publicClient: PublicClient,
   ids: bigint[],
@@ -36,15 +37,31 @@ export async function fetchPostsByIds(
   ]);
 
   const logById = new Map(logs.map((log) => [log.args.id, log.args]));
+  const postById = new Map(uniqueIds.map((id, index) => [id, posts[index]]));
+  const missingParentIds = [
+    ...new Set(
+      posts.flatMap((post) =>
+        post.isReply && !postById.has(post.parentId) ? [post.parentId] : [],
+      ),
+    ),
+  ];
+  const parents = await Promise.all(
+    missingParentIds.map((id) =>
+      publicClient.readContract({ ...socialContract, functionName: "getPost", args: [id] }),
+    ),
+  );
+  missingParentIds.forEach((id, index) => postById.set(id, parents[index]));
+
   const pseudoByAuthor = await fetchPseudos(
     publicClient,
-    posts.map((post) => post.author),
+    [...postById.values()].map((post) => post.author),
   );
 
   return new Map(
     uniqueIds.map((id, index): [bigint, FeedPost] => {
       const post = posts[index];
       const postEvent = logById.get(id);
+      const parent = post.isReply ? postById.get(post.parentId) : undefined;
       return [
         id,
         {
@@ -56,7 +73,11 @@ export async function fetchPostsByIds(
           nbLikes: post.nbLikes,
           nbDislikes: post.nbDislikes,
           nbReposts: post.nbReposts,
-          hidden: post.hidden,
+          hidden: post.hidden || (parent?.hidden ?? false),
+          isReply: post.isReply,
+          parentId: post.parentId,
+          parentPseudo: parent ? (pseudoByAuthor.get(parent.author) ?? "") : "",
+          nbReplies: BigInt(post.nbReplies),
         },
       ];
     }),

@@ -39,6 +39,8 @@ export function RepostButton({ post }: { post: FeedPost }) {
     if (receipt.isSuccess) {
       queryClient.invalidateQueries({ queryKey: ["feed"] });
       queryClient.invalidateQueries({ queryKey: ["author-posts"] });
+      queryClient.invalidateQueries({ queryKey: ["hashtag-posts"] });
+      queryClient.invalidateQueries({ queryKey: ["post-thread"] });
       queryClient.invalidateQueries({ queryKey: ["my-reposts"] });
     }
   }, [receipt.isSuccess, queryClient]);
