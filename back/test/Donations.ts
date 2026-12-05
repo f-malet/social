@@ -1,5 +1,6 @@
 import { expect } from "chai";
 import { network } from "hardhat";
+import { anyValue } from "@nomicfoundation/hardhat-ethers-chai-matchers/withArgs";
 import { signSocPermit } from "./helpers/permit.js";
 
 const { ethers, networkHelpers } = await network.create();
@@ -54,10 +55,17 @@ describe("Donations", function () {
       expect(await donations.social()).to.equal(await social.getAddress());
     });
 
-    it("Should take a 5 % fee", async function () {
+    it("Should start with a 5 % fee, capped at 50 %", async function () {
       const { donations } = await networkHelpers.loadFixture(deployFixture);
 
-      expect(await donations.DONATION_FEE_BPS()).to.equal(500n);
+      expect(await donations.donationFeeBps()).to.equal(500n);
+      expect(await donations.MAX_DONATION_FEE_BPS()).to.equal(5_000n);
+    });
+
+    it("Should make the deployer the owner", async function () {
+      const { donations, owner } = await networkHelpers.loadFixture(deployFixture);
+
+      expect(await donations.owner()).to.equal(owner.address);
     });
 
     it("Should start with no donation", async function () {
@@ -226,6 +234,71 @@ describe("Donations", function () {
           .connect(alice)
           .donateWithPermit(bob.address, DONATION, deadline, signature.v, signature.r, signature.s),
       ).to.be.revertedWithCustomError(token, "ERC20InsufficientAllowance");
+    });
+  });
+
+  describe("setDonationFeeBps", function () {
+    describe("checks", function () {
+      it("Should revert when the caller is not the owner", async function () {
+        const { donations, alice } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(donations.connect(alice).setDonationFeeBps(1_000))
+          .to.be.revertedWithCustomError(donations, "OwnableUnauthorizedAccount")
+          .withArgs(alice.address);
+      });
+
+      it("Should revert when the fee is above 50 %", async function () {
+        const { donations, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(donations.connect(owner).setDonationFeeBps(5_001))
+          .to.be.revertedWithCustomError(donations, "DonationFeeTooHigh")
+          .withArgs(5_001n, 5_000n);
+      });
+
+      it("Should accept 0 % and 50 %", async function () {
+        const { donations, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await donations.connect(owner).setDonationFeeBps(0);
+        expect(await donations.donationFeeBps()).to.equal(0n);
+        await donations.connect(owner).setDonationFeeBps(5_000);
+        expect(await donations.donationFeeBps()).to.equal(5_000n);
+      });
+    });
+
+    describe("effects", function () {
+      it("Should emit DonationFeeChanged with the old and the new fee", async function () {
+        const { donations, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(donations.connect(owner).setDonationFeeBps(1_000))
+          .to.emit(donations, "DonationFeeChanged")
+          .withArgs(500n, 1_000n);
+      });
+
+      it("Should apply the new fee to the next donations", async function () {
+        const { token, donations, owner, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
+        await donations.connect(owner).setDonationFeeBps(1_000);
+        const supplyBefore = await token.totalSupply();
+
+        await expect(donations.connect(alice).donate(bob.address, DONATION))
+          .to.emit(donations, "Donation")
+          .withArgs(alice.address, bob.address, DONATION, 10n * ONE_SOC, anyValue);
+        expect(await token.balanceOf(bob.address)).to.equal(90n * ONE_SOC);
+        expect(await token.totalSupply()).to.equal(supplyBefore - 10n * ONE_SOC);
+      });
+
+      it("Should send the whole donation and burn nothing with a 0 % fee", async function () {
+        const { token, donations, owner, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
+        await donations.connect(owner).setDonationFeeBps(0);
+        const supplyBefore = await token.totalSupply();
+
+        await expect(donations.connect(alice).donate(bob.address, DONATION)).to.changeTokenBalances(
+          ethers,
+          token,
+          [alice, bob],
+          [-DONATION, DONATION],
+        );
+        expect(await token.totalSupply()).to.equal(supplyBefore);
+      });
     });
   });
 });

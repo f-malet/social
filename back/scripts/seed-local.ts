@@ -150,5 +150,5 @@ if (!usdcAddress || !tokenAddress || !boostsAddress || !donationsAddress) {
   );
   const active = await boosts.getActiveBoosts(3);
   console.log(`Boosted tweets: ${active.map((entry) => `#${entry.postId}`).join(", ")}`);
-  console.log(`Donations: alice → carol ${soc(await donations.donated(alice.address, carol.address))} SOC (5 % burned)`);
+  console.log(`Donations: alice → carol ${soc(await donations.donated(alice.address, carol.address))} SOC (fee ${Number(await donations.donationFeeBps()) / 100} % burned)`);
 }
