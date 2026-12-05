@@ -20,6 +20,9 @@ error CannotRepostOwnPost(uint id);
 error AlreadyReposted(uint id, address reposter);
 error CannotRepostHiddenPost(uint id);
 error CannotVoteHiddenPost(uint id);
+error CannotReplyToReply(uint id);
+error CannotReplyToHiddenPost(uint id);
+error TooManyReplies(uint id);
 error TooManyHashtags(uint count);
 error HashtagTooLong(uint length);
 
@@ -27,6 +30,7 @@ uint constant MAX_PSEUDO_LENGTH = 12;
 uint constant MAX_POST_BYTES = 640;
 uint constant MAX_HASHTAGS_PER_POST = 5;
 uint constant MAX_HASHTAG_LENGTH = 32;
+uint constant MAX_REPLIES_PER_POST = type(uint16).max;
 
 event PostCreated(uint indexed id, address indexed author, string content, uint timestamp);
 event AuthorRegistered(address indexed author, string pseudo);
@@ -37,13 +41,19 @@ event PostReposted(uint indexed id, address indexed reposter, uint timestamp);
 event AdminPromoted(address indexed admin, address indexed by);
 event AdminRevoked(address indexed admin, address indexed by);
 
+// Une réponse est un post comme les autres, rattaché à un post autonome (un seul niveau).
 struct Post {
   address author;
   bool hidden;
-  // Rangé avec author et hidden dans un seul slot de stockage : retweeter ne coûte pas de slot en plus.
+  bool isReply;
+  // Rangés avec author, hidden et isReply dans un seul slot de stockage (32 octets) :
+  // retweeter ou recevoir une réponse ne coûte pas de slot en plus.
   uint64 nbReposts;
+  uint16 nbReplies;
   uint nbLikes;
   uint nbDislikes;
+  // Écrit seulement pour une réponse : un post autonome ne paie pas ce slot.
+  uint parentId;
 }
 
 // Une utilisation d'un hashtag : l'id du post et sa date, rangés ensemble dans un seul slot.
@@ -70,6 +80,8 @@ contract Social is Ownable {
   mapping(string => TaggedPost[]) hashtagPosts;
   // Tous les hashtags déjà utilisés, dans l'ordre de création : un mapping ne liste pas ses clés.
   string[] hashtags;
+  // Post autonome => ses réponses, de la plus ancienne à la plus récente.
+  mapping(uint => uint[]) replies;
 
   modifier onlyRegistered() {
     if (!authors[msg.sender].exists) {
@@ -126,14 +138,42 @@ contract Social is Ownable {
   }
 
   function createPost(string calldata content) external onlyRegistered {
+    _createPost(content, false, 0);
+  }
+
+  // On ne répond qu'à un post autonome et visible. Le front envoie l'id du parent quand on
+  // clique sur « Répondre » depuis une réponse.
+  function replyToPost(uint parentId, string calldata content) external onlyRegistered postExists(parentId) {
+    Post storage parent = posts[parentId];
+    if (parent.isReply) {
+      revert CannotReplyToReply(parentId);
+    }
+    if (parent.hidden) {
+      revert CannotReplyToHiddenPost(parentId);
+    }
+    if (parent.nbReplies == MAX_REPLIES_PER_POST) {
+      revert TooManyReplies(parentId);
+    }
+    uint id = _createPost(content, true, parentId);
+    replies[parentId].push(id);
+    parent.nbReplies++;
+  }
+
+  function _createPost(string calldata content, bool isReply, uint parentId) private returns (uint id) {
     if (bytes(content).length == 0) {
       revert EmptyPost();
     }
     if (bytes(content).length > MAX_POST_BYTES) {
       revert PostTooLong(bytes(content).length);
     }
-    uint id = posts.length;
-    posts.push(Post(msg.sender, false, 0, 0, 0));
+    id = posts.length;
+    // On n'écrit que les champs non nuls : écrire un zéro dans un slot vide coûte quand même du gas.
+    Post storage post = posts.push();
+    post.author = msg.sender;
+    if (isReply) {
+      post.isReply = true;
+      post.parentId = parentId;
+    }
     authors[msg.sender].nbPosts++;
     emit PostCreated(id, msg.sender, content, block.timestamp);
 
@@ -196,6 +236,24 @@ contract Social is Ownable {
     return posts[id];
   }
 
+  // Masqué lui-même, ou réponse dont le parent est masqué. Lu par Boosts.
+  function isPostHidden(uint id) external view postExists(id) returns (bool) {
+    return _isHidden(id);
+  }
+
+  // Les réponses d'un post, de la plus ancienne à la plus récente ; aucune si le post est masqué.
+  function getReplies(uint id, uint offset, uint limit) external view postExists(id) returns (uint[] memory ids) {
+    if (posts[id].hidden) {
+      return ids;
+    }
+    uint[] storage all = replies[id];
+    uint size = _pageSize(all.length, offset, limit);
+    ids = new uint[](size);
+    for (uint i = 0; i < size; i++) {
+      ids[i] = all[offset + i];
+    }
+  }
+
   // Insensible à la casse, comme l'unicité des pseudos ; renvoie address(0) pour un pseudo libre.
   function getHashtagsCount() external view returns (uint) {
     return hashtags.length;
@@ -247,9 +305,10 @@ contract Social is Ownable {
     hasVoted[id][msg.sender] = true;
   }
 
-  // Un post masqué ne reçoit plus de votes ni de retweets.
+  // Un post masqué ne reçoit plus de votes ni de retweets ; une réponse suit aussi son parent.
   function _isHidden(uint id) private view returns (bool) {
-    return posts[id].hidden;
+    Post storage post = posts[id];
+    return post.hidden || (post.isReply && posts[post.parentId].hidden);
   }
 
   function _pseudoHash(string memory pseudo) private pure returns (bytes32) {

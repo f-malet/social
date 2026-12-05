@@ -87,6 +87,16 @@ describe("Boosts", function () {
           .withArgs(0n);
       });
 
+      it("Should revert when the tweet is a reply under a hidden parent", async function () {
+        const { social, boosts, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
+        await social.connect(bob).replyToPost(0, "hi alice");
+        await social.connect(alice).hidePost(0);
+
+        await expect(boosts.connect(bob).boost(1))
+          .to.be.revertedWithCustomError(boosts, "CannotBoostHiddenPost")
+          .withArgs(1n);
+      });
+
       it("Should revert when Boosts is not allowed to burn the SOC", async function () {
         const { token, boosts, bob } = await networkHelpers.loadFixture(readyFixture);
 

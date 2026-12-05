@@ -34,6 +34,25 @@ async function postFixture() {
   return context;
 }
 
+// Alice a publié le post 0, bob y a répondu (post 1).
+async function replyFixture() {
+  const context = await postFixture();
+  await context.social.connect(context.bob).replyToPost(0, "hi alice");
+  return context;
+}
+
+// Slot de stockage du début du tableau posts : on le cherche plutôt que de dépendre de l'ordre des variables.
+async function postsBaseSlot(socialAddress: string, author: string): Promise<bigint> {
+  for (let slot = 0n; slot < 20n; slot++) {
+    const base = BigInt(ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(["uint256"], [slot])));
+    const value = await ethers.provider.getStorage(socialAddress, base);
+    if (value.toLowerCase().endsWith(author.slice(2).toLowerCase())) {
+      return base;
+    }
+  }
+  throw new Error("posts slot not found");
+}
+
 describe("Social", function () {
   describe("deployment", function () {
     describe("effects", function () {
@@ -1043,6 +1062,251 @@ describe("Social", function () {
         expect((await social.getPost(0)).hidden).to.equal(false);
         expect((await social.getPost(1)).hidden).to.equal(true);
       });
+    });
+  });
+
+  describe("replyToPost", function () {
+    describe("checks", function () {
+      it("Should revert when the author is not registered", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(alicePostFixture);
+
+        await expect(social.connect(bob).replyToPost(0, "hi"))
+          .to.be.revertedWithCustomError(social, "NotRegistered")
+          .withArgs(bob.address);
+      });
+
+      it("Should revert when the parent does not exist", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        await expect(social.connect(alice).replyToPost(0, "hi"))
+          .to.be.revertedWithCustomError(social, "PostNotFound")
+          .withArgs(0n);
+      });
+
+      it("Should revert when the parent is itself a reply", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(replyFixture);
+
+        await expect(social.connect(alice).replyToPost(1, "hi bob"))
+          .to.be.revertedWithCustomError(social, "CannotReplyToReply")
+          .withArgs(1n);
+      });
+
+      it("Should revert when the parent is hidden", async function () {
+        const { social, alice, bob } = await networkHelpers.loadFixture(postFixture);
+        await social.connect(alice).hidePost(0);
+
+        await expect(social.connect(bob).replyToPost(0, "hi"))
+          .to.be.revertedWithCustomError(social, "CannotReplyToHiddenPost")
+          .withArgs(0n);
+      });
+
+      it("Should revert when the content is empty", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(postFixture);
+
+        await expect(social.connect(bob).replyToPost(0, "")).to.be.revertedWithCustomError(
+          social,
+          "EmptyPost",
+        );
+      });
+
+      it("Should revert when the content is too long", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(postFixture);
+
+        await expect(social.connect(bob).replyToPost(0, "a".repeat(641)))
+          .to.be.revertedWithCustomError(social, "PostTooLong")
+          .withArgs(641n);
+      });
+
+      it("Should revert when the parent has the maximum number of replies", async function () {
+        const { social, alice, bob } = await networkHelpers.loadFixture(postFixture);
+        const socialAddress = await social.getAddress();
+        const base = await postsBaseSlot(socialAddress, alice.address);
+        // nbReplies occupe les 2 derniers octets du slot 0 du post.
+        const slot0 = BigInt(await ethers.provider.getStorage(socialAddress, base));
+        const full = slot0 | (0xffffn << 240n);
+        await networkHelpers.setStorageAt(socialAddress, base, ethers.toBeHex(full, 32));
+        expect((await social.getPost(0)).nbReplies).to.equal(65535n);
+
+        await expect(social.connect(bob).replyToPost(0, "one too many"))
+          .to.be.revertedWithCustomError(social, "TooManyReplies")
+          .withArgs(0n);
+      });
+    });
+
+    describe("effects", function () {
+      it("Should store the reply as a post linked to its parent", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(replyFixture);
+
+        const reply = await social.getPost(1);
+        expect(await social.getPostsCount()).to.equal(2n);
+        expect(reply.author).to.equal(bob.address);
+        expect(reply.isReply).to.equal(true);
+        expect(reply.parentId).to.equal(0n);
+        expect(reply.hidden).to.equal(false);
+      });
+
+      it("Should count the reply on the parent and in the posts of the author", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(replyFixture);
+
+        expect((await social.getPost(0)).nbReplies).to.equal(1n);
+        expect((await social.authors(bob.address)).nbPosts).to.equal(1n);
+      });
+
+      it("Should not mark a standalone post as a reply", async function () {
+        const { social } = await networkHelpers.loadFixture(replyFixture);
+
+        const post = await social.getPost(0);
+        expect(post.isReply).to.equal(false);
+        expect(post.parentId).to.equal(0n);
+      });
+
+      it("Should emit PostCreated with the reply content", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(postFixture);
+
+        await expect(social.connect(bob).replyToPost(0, "hi alice"))
+          .to.emit(social, "PostCreated")
+          .withArgs(1n, bob.address, "hi alice", anyValue);
+      });
+
+      it("Should index the hashtags of the reply", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(postFixture);
+
+        await social.connect(bob).replyToPost(0, "me too #Web3");
+
+        expect(await social.getHashtagPosts("web3", 0, 10)).to.deep.equal([1n]);
+      });
+
+      it("Should let an author reply to their own post", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(postFixture);
+
+        await social.connect(alice).replyToPost(0, "and also");
+
+        expect((await social.getPost(0)).nbReplies).to.equal(1n);
+      });
+
+      it("Should report the gas used by createPost and replyToPost", async function () {
+        const { social, alice, bob } = await networkHelpers.loadFixture(postFixture);
+
+        const post = await (await social.connect(alice).createPost("plain post")).wait();
+        const first = await (await social.connect(bob).replyToPost(0, "plain reply")).wait();
+        const second = await (await social.connect(alice).replyToPost(0, "plain reply")).wait();
+
+        console.log(
+          `      gas: createPost ${post!.gasUsed}, first reply ${first!.gasUsed}, next reply ${second!.gasUsed}`,
+        );
+      });
+    });
+  });
+
+  describe("getReplies", function () {
+    async function threeRepliesFixture() {
+      const context = await postFixture();
+      const { social, alice, bob } = context;
+      await social.connect(bob).replyToPost(0, "first");
+      await social.connect(alice).createPost("other");
+      await social.connect(alice).replyToPost(0, "second");
+      await social.connect(bob).replyToPost(0, "third");
+      return context;
+    }
+
+    it("Should revert when the post does not exist", async function () {
+      const { social } = await networkHelpers.loadFixture(postFixture);
+
+      await expect(social.getReplies(1, 0, 10))
+        .to.be.revertedWithCustomError(social, "PostNotFound")
+        .withArgs(1n);
+    });
+
+    it("Should return an empty list for a post without replies", async function () {
+      const { social } = await networkHelpers.loadFixture(postFixture);
+
+      expect(await social.getReplies(0, 0, 10)).to.deep.equal([]);
+    });
+
+    it("Should return the replies from the oldest to the newest", async function () {
+      const { social } = await networkHelpers.loadFixture(threeRepliesFixture);
+
+      expect(await social.getReplies(0, 0, 10)).to.deep.equal([1n, 3n, 4n]);
+    });
+
+    it("Should return a page of the replies", async function () {
+      const { social } = await networkHelpers.loadFixture(threeRepliesFixture);
+
+      expect(await social.getReplies(0, 1, 1)).to.deep.equal([3n]);
+      expect(await social.getReplies(0, 2, 10)).to.deep.equal([4n]);
+      expect(await social.getReplies(0, 3, 10)).to.deep.equal([]);
+    });
+
+    it("Should return an empty list when the parent is hidden", async function () {
+      const { social, alice } = await networkHelpers.loadFixture(threeRepliesFixture);
+
+      await social.connect(alice).hidePost(0);
+
+      expect(await social.getReplies(0, 0, 10)).to.deep.equal([]);
+      expect((await social.getPost(0)).nbReplies).to.equal(3n);
+    });
+  });
+
+  describe("isPostHidden", function () {
+    it("Should revert when the post does not exist", async function () {
+      const { social } = await networkHelpers.loadFixture(postFixture);
+
+      await expect(social.isPostHidden(1))
+        .to.be.revertedWithCustomError(social, "PostNotFound")
+        .withArgs(1n);
+    });
+
+    it("Should follow the hidden flag of a standalone post", async function () {
+      const { social, alice } = await networkHelpers.loadFixture(postFixture);
+
+      expect(await social.isPostHidden(0)).to.equal(false);
+      await social.connect(alice).hidePost(0);
+      expect(await social.isPostHidden(0)).to.equal(true);
+    });
+
+    it("Should consider a reply hidden when it is hidden itself", async function () {
+      const { social, bob } = await networkHelpers.loadFixture(replyFixture);
+
+      expect(await social.isPostHidden(1)).to.equal(false);
+      await social.connect(bob).hidePost(1);
+      expect(await social.isPostHidden(1)).to.equal(true);
+      expect(await social.isPostHidden(0)).to.equal(false);
+    });
+
+    it("Should consider a reply hidden when its parent is hidden", async function () {
+      const { social, alice } = await networkHelpers.loadFixture(replyFixture);
+
+      await social.connect(alice).hidePost(0);
+
+      expect(await social.isPostHidden(1)).to.equal(true);
+      expect((await social.getPost(1)).hidden).to.equal(false);
+    });
+  });
+
+  describe("replies under a hidden parent", function () {
+    async function hiddenParentFixture() {
+      const context = await replyFixture();
+      await context.social.connect(context.alice).hidePost(0);
+      return context;
+    }
+
+    it("Should refuse likes and dislikes", async function () {
+      const { social, alice } = await networkHelpers.loadFixture(hiddenParentFixture);
+
+      await expect(social.connect(alice).likePost(1))
+        .to.be.revertedWithCustomError(social, "CannotVoteHiddenPost")
+        .withArgs(1n);
+      await expect(social.connect(alice).dislikePost(1))
+        .to.be.revertedWithCustomError(social, "CannotVoteHiddenPost")
+        .withArgs(1n);
+    });
+
+    it("Should refuse reposts", async function () {
+      const { social, alice } = await networkHelpers.loadFixture(hiddenParentFixture);
+
+      await expect(social.connect(alice).repostPost(1))
+        .to.be.revertedWithCustomError(social, "CannotRepostHiddenPost")
+        .withArgs(1n);
     });
   });
 });

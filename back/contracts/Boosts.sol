@@ -10,19 +10,11 @@ error CannotBoostHiddenPost(uint id);
 
 event PostBoosted(uint indexed postId, address indexed by, uint until);
 
-// Ce que Boosts lit dans Social. Post doit correspondre champ par champ à la struct de Social.
+// Ce que Boosts lit dans Social.
 interface ISocial {
-  struct Post {
-    address author;
-    bool hidden;
-    uint64 nbReposts;
-    uint nbLikes;
-    uint nbDislikes;
-  }
-
   function authors(address user) external view returns (string memory pseudo, bool exists, uint nbPosts);
   function getPostsCount() external view returns (uint);
-  function getPost(uint id) external view returns (Post memory);
+  function isPostHidden(uint id) external view returns (bool);
 }
 
 // Met un tweet en tête du fil pendant 24 h en échange de 100 SOC.
@@ -96,7 +88,7 @@ contract Boosts {
     if (postId >= social.getPostsCount()) {
       revert PostNotFound(postId);
     }
-    if (social.getPost(postId).hidden) {
+    if (social.isPostHidden(postId)) {
       revert CannotBoostHiddenPost(postId);
     }
 
