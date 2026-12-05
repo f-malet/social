@@ -71,12 +71,20 @@ for (const { signer, parentId, content } of replies) {
   await (await social.connect(signer).replyToPost(parentId, content)).wait();
 }
 
+// Assez de contenu pour tester « Voir plus » : 11 posts d'alice avec #pagination (fil, profil
+// d'alice, page du hashtag) et 11 réponses de bob au post n°3 (12 réponses en tout).
+const FILLER_COUNT = 11;
+for (let index = 1; index <= FILLER_COUNT; index++) {
+  await (await social.connect(alice).createPost(`Post de remplissage n°${index} #pagination`)).wait();
+  await (await social.connect(bob).replyToPost(3, `Réponse de remplissage n°${index}`)).wait();
+}
+
 await (await social.connect(alice).likePost(12)).wait();
 // Le parent masqué rend sa réponse (id 15) masquée elle aussi.
 await (await social.connect(carol).hidePost(5)).wait();
 
 console.log(
-  `Seeded ${authors.length} authors, ${posts.length} posts, ${reposts.length} reposts and ${replies.length} replies`,
+  `Seeded ${authors.length} authors, ${posts.length + FILLER_COUNT} posts, ${reposts.length} reposts and ${replies.length + FILLER_COUNT} replies`,
 );
 
 const parentIds = [...new Set(replies.map((reply) => reply.parentId))];
