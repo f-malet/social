@@ -59,8 +59,30 @@ for (const { signer, id } of reposts) {
   await (await social.connect(signer).repostPost(id)).wait();
 }
 
+// Réponses (ids 12 et suivants, après les posts ci-dessus pour ne pas décaler leurs ids).
+const replies = [
+  { signer: bob, parentId: 0, content: "Bienvenue alice !" },
+  { signer: carol, parentId: 0, content: "Hello ! On parle de #web3 ici ?" },
+  { signer: alice, parentId: 3, content: "Oui, avec Alchemy ça marche bien." },
+  { signer: bob, parentId: 5, content: "Réponse à un post qui sera masqué." },
+];
+
+for (const { signer, parentId, content } of replies) {
+  await (await social.connect(signer).replyToPost(parentId, content)).wait();
+}
+
+await (await social.connect(alice).likePost(12)).wait();
+// Le parent masqué rend sa réponse (id 15) masquée elle aussi.
+await (await social.connect(carol).hidePost(5)).wait();
+
 console.log(
-  `Seeded ${authors.length} authors, ${posts.length} posts and ${reposts.length} reposts`,
+  `Seeded ${authors.length} authors, ${posts.length} posts, ${reposts.length} reposts and ${replies.length} replies`,
+);
+
+const parentIds = [...new Set(replies.map((reply) => reply.parentId))];
+const repliesByParent = await Promise.all(parentIds.map((id) => social.getReplies(id, 0, 100)));
+console.log(
+  `Replies: ${parentIds.map((id, index) => `#${id} → [${repliesByParent[index].join(", ")}]`).join(", ")}`,
 );
 
 const hashtags = await social.getHashtags(0, 100);
