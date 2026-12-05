@@ -6,11 +6,12 @@ import type { FormEvent } from "react";
 import { zeroAddress } from "viem";
 import type { Address } from "viem";
 import { useAccount, useReadContract, useWriteContract } from "wagmi";
+import { DonationHistory } from "@/components/DonationHistory";
 import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { donationsContract } from "@/config/donationsContract";
 import { socialContract } from "@/config/socialContract";
 import { socialTokenContract } from "@/config/socialTokenContract";
-import { useReceivedDonations } from "@/hooks/useReceivedDonations";
+import { useDonationHistory } from "@/hooks/useDonationHistory";
 import { useRefreshBalancesAfter } from "@/hooks/useRefreshBalancesAfter";
 import { useSignPermit } from "@/hooks/useSignPermit";
 import { useSocBalances } from "@/hooks/useSocBalances";
@@ -49,7 +50,7 @@ function DonateForm({ recipient, pseudo }: { recipient: Address; pseudo: string 
   const { signPermit, isReady } = useSignPermit(socialTokenContract);
   const { mutateAsync: writeContract, data: hash } = useWriteContract();
   // Rafraîchit les soldes SOC, le total reçu et « déjà donné ».
-  const receipt = useRefreshBalancesAfter(hash, [["donations-received"], myDonations.queryKey]);
+  const receipt = useRefreshBalancesAfter(hash, [["donations"], myDonations.queryKey]);
 
   const amount = parseTokenAmount(amountText, MAX_SOC_DECIMALS, 18);
   const feeBps = useReadContract({ ...donationsContract, functionName: "donationFeeBps" });
@@ -171,24 +172,19 @@ export function DonationPanel({
   isMe: boolean;
 }) {
   const { address } = useAccount();
-  const received = useReceivedDonations(recipient);
+  const history = useDonationHistory(recipient);
 
   return (
     <section className={`${PANEL_CLASSES} flex flex-col gap-3`}>
       <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Dons</h2>
-      {received.data !== undefined ? (
-        <p>
-          {received.data.count === 0
-            ? "Aucun don reçu pour l'instant."
-            : `${received.data.count} don${received.data.count > 1 ? "s" : ""} reçu${received.data.count > 1 ? "s" : ""}, ${formatTokenAmount(received.data.total, 18)} SOC au total.`}
-        </p>
-      ) : null}
-      {received.isError && received.data === undefined ? (
+      {history.isPending ? <p className="text-sm text-zinc-500">Chargement des dons…</p> : null}
+      {history.data !== undefined ? <DonationHistory history={history.data} /> : null}
+      {history.isError && history.data === undefined ? (
         <p className="text-red-600">
-          Impossible de lire les dons. {getReadErrorMessage(received.error)}
+          Impossible de lire les dons. {getReadErrorMessage(history.error)}
         </p>
       ) : null}
-      {received.data !== undefined ? <RefreshErrorNotice error={received.error} /> : null}
+      {history.data !== undefined ? <RefreshErrorNotice error={history.error} /> : null}
       {address && !isMe ? <DonateForm recipient={recipient} pseudo={pseudo} /> : null}
     </section>
   );

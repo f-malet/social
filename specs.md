@@ -294,7 +294,10 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 - Lien « Mon profil » dans le header, visible quand le compte connecté est inscrit.
 
 **Dons**
-- Sur chaque profil, un bloc « Dons » affiche le nombre de dons reçus et le total **net** reçu en SOC (somme des `amount − fee`) : événements `Donation` filtrés sur `to` (indexé), rafraîchissement toutes les minutes.
+- Sur chaque profil, un bloc « Dons » liste les dons **reçus et envoyés** dans une seule liste, du plus récent au plus ancien : événements `Donation` filtrés sur `to` puis sur `from` (tous deux indexés), fusionnés et triés par bloc et position du log. Rafraîchissement toutes les minutes et après un don.
+- Du point de vue du profil affiché : un don reçu s'affiche **en vert, `+net`** (montant moins sa commission, ce qui est vraiment arrivé), avec en petit le montant donné et la commission brûlée ; un don envoyé **en rouge, `−brut`** (ce qui est sorti du compte), avec en petit ce que le destinataire a reçu. Lien vers le profil de l'autre personne et date.
+- En tête, le résumé « Reçu : n dons, +X SOC · Envoyé : m dons, −Y SOC ». Un filtre Tous / Reçus / Envoyés, et « Voir plus » par 10 (tous les dons sont déjà lus, le bouton ne fait qu'en afficher davantage).
+- Les dons sont publics : n'importe qui peut lire ces événements, les cacher dans le front ne protégerait rien. Le bloc le dit (« Les dons sont publics, comme tout ce qui est sur la blockchain »).
 - Sur le profil de quelqu'un d'autre, si le compte connecté est inscrit : un champ montant en SOC (point ou virgule, 3 décimales maximum) et un bouton « Faire un don ». Sous le champ, l'aperçu « 5 % brûlés : @x reçoit N SOC », calculé comme le contrat avec le taux lu dans `donationFeeBps`. Le bouton n'est actif que sur le bon réseau, avec un montant valide et inférieur au solde SOC ; sinon un lien mène à la page Portefeuille.
 - Au-dessus du champ, ce que le compte connecté a déjà donné à cette personne (commission comprise), lu dans `donated(moi, destinataire)`.
 - Le don se fait en une signature (`permit` sur les SOC, spender `Donations`) puis une transaction (`donateWithPermit`). Après confirmation : message de remerciement, puis rechargement des soldes, du total reçu et de « déjà donné ».

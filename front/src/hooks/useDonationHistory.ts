@@ -5,17 +5,18 @@ import type { Address, PublicClient } from "viem";
 import { usePublicClient } from "wagmi";
 import { REFRESH_INTERVAL_MS } from "@/config/chain";
 import { donationsContract } from "@/config/donationsContract";
-import { fetchReceivedDonations } from "@/lib/fetchReceivedDonations";
+import { fetchDonationHistory } from "@/lib/fetchDonationHistory";
 
-export function useReceivedDonations(recipient: Address) {
+// Clé sous "donations" : un don recharge ce préfixe, donc le profil du donateur et celui du destinataire.
+export function useDonationHistory(profile: Address) {
   const publicClient = usePublicClient({ chainId: donationsContract.chainId });
 
   return useQuery({
-    queryKey: ["donations-received", recipient],
+    queryKey: ["donations", profile],
     enabled: publicClient !== undefined,
     refetchInterval: REFRESH_INTERVAL_MS,
     queryFn: () => {
-      return fetchReceivedDonations(publicClient as PublicClient, recipient);
+      return fetchDonationHistory(publicClient as PublicClient, profile);
     },
   });
 }
