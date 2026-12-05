@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { FeedPost } from "@/types/FeedPost";
 import { BoostButton } from "@/components/BoostButton";
+import { HideButton } from "@/components/HideButton";
 import { MessageAuthorLink } from "@/components/MessageAuthorLink";
 import { PostContent } from "@/components/PostContent";
 import { Replies } from "@/components/Replies";
@@ -98,6 +99,7 @@ export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?
               </button>
             )}
             <BoostButton post={post} />
+            <HideButton post={post} />
           </footer>
         )}
       </article>

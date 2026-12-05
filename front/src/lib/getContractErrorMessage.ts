@@ -20,6 +20,8 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   AlreadyVoted: "Tu as déjà voté sur ce post.",
   CannotRepostOwnPost: "Tu ne peux pas retweeter ton propre post.",
   CannotRepostHiddenPost: "Ce post a été masqué, il ne peut plus être retweeté.",
+  NotPostAuthorOrAdmin: "Seuls l'auteur du post et les admins peuvent le masquer.",
+  AlreadyHidden: "Ce post est déjà masqué.",
   CannotVoteHiddenPost: "Ce post a été masqué, on ne peut plus voter dessus.",
   CannotReplyToReply: "On ne peut répondre qu'à un post, pas à une réponse.",
   CannotReplyToHiddenPost: "Ce post a été masqué, on ne peut plus y répondre.",

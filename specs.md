@@ -261,6 +261,10 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 - Une réponse affiche « En réponse à @x » (lien vers le parent). L'id `#n` de chaque post est un lien permanent vers `/post/<n>` : le post et ses réponses déjà dépliées ; l'id d'une réponse affiche le fil de son parent. Post masqué : la carte masquée, sans réponses ni formulaire. Id invalide ou inexistant : « Post introuvable ».
 - Les réponses apparaissent dans le profil de leur auteur et sur les pages de hashtag. Une réponse dont le parent est masqué s'affiche partout comme masquée : `fetchPostsByIds` lit aussi les parents.
 
+**Masquage**
+- Sur chaque post visible, un bouton « 🙈 Masquer » apparaît pour son auteur et pour les admins (`isAdmin` lu dans le contrat), seulement sur le bon réseau.
+- Le masquage est définitif : un premier clic demande confirmation (« C'est définitif »), le second envoie `hidePost`. Après confirmation de la transaction, toutes les données sont rechargées : le post s'affiche « masqué » partout, ses réponses aussi.
+
 **Votes**
 - Chaque post visible affiche deux boutons 👍 / 👎 avec leurs compteurs.
 - Les boutons ne sont actifs que si le wallet est connecté, sur le bon réseau, inscrit, et n'a pas encore voté sur ce post.
@@ -322,7 +326,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 
 ### Pas encore dans le front
 
-- Masquage de post, administration des rôles.
+- Administration des rôles (promouvoir ou révoquer un admin).
 - Pagination du fil au-delà de 10 entrées, d'une page de hashtag au-delà de 10 posts et des réponses au-delà de 50.
 - Fil : sauter les réponses demande de lire `getPost` des derniers ids par paquets ; si les réponses deviennent très majoritaires, un index on-chain des posts autonomes serait plus efficace.
 - Tendances : un appel par hashtag ; avec beaucoup de hashtags, il faudra regrouper les lectures (Multicall3, absent de la chaîne Hardhat locale) ou les mettre en cache.
