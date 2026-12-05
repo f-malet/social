@@ -664,6 +664,15 @@ describe("Social", function () {
           .withArgs(0n);
       });
 
+      it("Should revert when the post is hidden", async function () {
+        const { social, alice, bob } = await networkHelpers.loadFixture(postFixture);
+        await social.connect(alice).hidePost(0);
+
+        await expect(social.connect(bob).likePost(0))
+          .to.be.revertedWithCustomError(social, "CannotVoteHiddenPost")
+          .withArgs(0n);
+      });
+
       it("Should revert when the author already voted on the post", async function () {
         const { social, bob } = await networkHelpers.loadFixture(postFixture);
         await social.connect(bob).likePost(0);
@@ -712,6 +721,15 @@ describe("Social", function () {
 
         await expect(social.connect(alice).dislikePost(0))
           .to.be.revertedWithCustomError(social, "PostNotFound")
+          .withArgs(0n);
+      });
+
+      it("Should revert when the post is hidden", async function () {
+        const { social, alice, bob } = await networkHelpers.loadFixture(postFixture);
+        await social.connect(alice).hidePost(0);
+
+        await expect(social.connect(bob).dislikePost(0))
+          .to.be.revertedWithCustomError(social, "CannotVoteHiddenPost")
           .withArgs(0n);
       });
 

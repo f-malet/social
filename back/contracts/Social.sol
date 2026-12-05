@@ -19,6 +19,7 @@ error AlreadyHidden(uint id);
 error CannotRepostOwnPost(uint id);
 error AlreadyReposted(uint id, address reposter);
 error CannotRepostHiddenPost(uint id);
+error CannotVoteHiddenPost(uint id);
 error TooManyHashtags(uint count);
 error HashtagTooLong(uint length);
 
@@ -164,7 +165,7 @@ contract Social is Ownable {
     if (post.author == msg.sender) {
       revert CannotRepostOwnPost(id);
     }
-    if (post.hidden) {
+    if (_isHidden(id)) {
       revert CannotRepostHiddenPost(id);
     }
     if (hasReposted[id][msg.sender]) {
@@ -237,10 +238,18 @@ contract Social is Ownable {
   }
 
   function _vote(uint id) private {
+    if (_isHidden(id)) {
+      revert CannotVoteHiddenPost(id);
+    }
     if (hasVoted[id][msg.sender]) {
       revert AlreadyVoted(id, msg.sender);
     }
     hasVoted[id][msg.sender] = true;
+  }
+
+  // Un post masqué ne reçoit plus de votes ni de retweets.
+  function _isHidden(uint id) private view returns (bool) {
+    return posts[id].hidden;
   }
 
   function _pseudoHash(string memory pseudo) private pure returns (bytes32) {
