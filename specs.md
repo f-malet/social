@@ -18,7 +18,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
 - Cinq contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)), `contracts/Donations.sol` (dons en SOC, voir [Contrat `Donations`](#contrat-donations-dons-en-soc)), `contracts/SocialToken.sol` et `contracts/Boosts.sol` (voir [Token SOC et trésorerie](#token-soc-et-trésorerie)). `contracts/mocks/MockUSDC.sol` sert seulement aux tests et à la chaîne locale.
-- Tests d'intégration TypeScript dans `test/` (203 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
+- Tests d'intégration TypeScript dans `test/` (231 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
 - Déploiement Ignition : un module par brique (`Social.ts`, `DM.ts`, `Token.ts` pour SocialToken et Boosts, `Donations.ts` qui réutilise `Token.ts`), et un module global par environnement : `Local.ts` (tout, MockUSDC compris, dans l'ordre Social, DM, MockUSDC, SocialToken, Boosts, Donations, pour des adresses fixes sur un nœud neuf ; utilisé par `npm run chain`) et `Deploy.ts` (Base Sepolia, Base ; adresse de l'USDC en paramètre). Détails dans le [README](README.md#comment-le-déploiement-est-organisé).
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
@@ -28,6 +28,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 |---|---|---|
 | `MAX_PSEUDO_LENGTH` | 12 | Longueur maximale d'un pseudo |
 | `MAX_POST_BYTES` | 640 | Plafond de sécurité d'un post, en octets |
+| `MAX_REPLIES_PER_POST` | 65 535 | Nombre maximal de réponses à un post (`nbReplies` est un `uint16`) |
 | `MAX_HASHTAGS_PER_POST` | 5 | Nombre maximal de hashtags distincts dans un post |
 | `MAX_HASHTAG_LENGTH` | 32 | Longueur maximale d'un hashtag, `#` exclu |
 
@@ -35,7 +36,8 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 
 | Élément | Contenu |
 |---|---|
-| `Post` | `author`, `hidden`, `nbReposts` (`uint64`), `nbLikes`, `nbDislikes` |
+| `Post` | `author`, `hidden`, `isReply`, `nbReposts` (`uint64`), `nbReplies` (`uint16`), `nbLikes`, `nbDislikes`, `parentId`. Les cinq premiers tiennent dans un seul slot ; `parentId` n'est écrit que pour une réponse |
+| `replies` | `id → uint[]` (privé) : les réponses d'un post autonome, de la plus ancienne à la plus récente |
 | `Author` | `pseudo`, `exists`, `nbPosts` |
 | `posts` | Tableau de `Post` ; l'id d'un post est son index |
 | `authors` | `address → Author` (public) |
@@ -68,6 +70,9 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 | `getHashtagPostsCount(name)` | Lecture | Nombre de posts d'un hashtag (nom en minuscules, sans `#`) |
 | `getHashtagPosts(name, offset, limit)` | Lecture | Une page des ids de posts d'un hashtag, du plus récent au plus ancien |
 | `countHashtagPostsSince(name, since)` | Lecture | Nombre de posts d'un hashtag publiés depuis `since` (timestamp) ; parcourt depuis la fin et s'arrête au premier plus ancien |
+| `replyToPost(parentId, content)` | Inscrit | Publie une réponse à un post autonome |
+| `getReplies(id, offset, limit)` | Lecture | Une page des ids des réponses d'un post, de la plus ancienne à la plus récente ; vide si le post est masqué |
+| `isPostHidden(id)` | Lecture | Vrai si le post est masqué, ou si c'est une réponse dont le parent est masqué (lu par `Boosts`) |
 | `getAuthorByPseudo(pseudo)` | Lecture | Adresse qui possède ce pseudo (insensible à la casse), `address(0)` si libre ; revert si le pseudo est mal formé |
 
 ### Règles de gestion
@@ -91,17 +96,24 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 - Insensible à la casse : le nom est mis en minuscules (`#Web3` et `#web3` sont le même hashtag) et un hashtag répété dans un post ne compte qu'une fois.
 - 32 caractères au plus (`HashtagTooLong`) et 5 hashtags distincts au plus par post (`TooManyHashtags`) : au-delà, le post est refusé, pour borner le gas. Le front bloque avant la signature.
 - Index on-chain plutôt qu'événements : un mapping `nom → [(id, timestamp)]` se lit directement, sans parcourir des logs par tranches de blocs ni dépendre des limites des RPC. Le timestamp est stocké parce que `Post` n'a pas de date (elle n'est que dans `PostCreated`) et que les tendances comptent les posts des 7 derniers jours.
-- Coût mesuré de `createPost` : sans hashtag 69 k gas, avec 2 hashtags déjà existants 139 k, avec 5 nouveaux hashtags 465 k (un nouveau hashtag ajoute son nom à `hashtags`). Sur Base, l'essentiel du coût reste les frais L1 liés à la taille de la transaction, inchangée.
+- Coût mesuré de `createPost` : sans hashtag 64 k gas, avec 2 hashtags déjà existants 133 k, avec 5 nouveaux hashtags 460 k (un nouveau hashtag ajoute son nom à `hashtags`). Sur Base, l'essentiel du coût reste les frais L1 liés à la taille de la transaction, inchangée.
 - Limite : un post masqué reste dans l'index de ses hashtags.
+
+**Réponses**
+- Un seul niveau : un post est soit autonome, soit une réponse à un post autonome. Une réponse est un `Post` comme les autres (même tableau, même `PostCreated`, mêmes votes, retweets, hashtags, masquage et boosts), avec `isReply` et `parentId` en plus. Elle compte dans `nbPosts` de son auteur.
+- `replyToPost` refuse une réponse à une réponse (`CannotReplyToReply`) et à un post masqué (`CannotReplyToHiddenPost`). Le front, depuis une réponse, envoie l'id de son parent. On peut répondre à son propre post.
+- Le parent compte ses réponses (`nbReplies`, lu avec `getPost`, sans appel en plus) et garde leurs ids (`replies`). Au-delà de 65 535 réponses : `TooManyReplies`.
+- Parent masqué ⇒ réponses considérées comme masquées : leur drapeau `hidden` ne change pas, mais `getReplies` renvoie une liste vide, `isPostHidden` renvoie vrai, et votes, retweets et boosts sont refusés.
+- `createPost` n'écrit que les champs non nuls du post (écrire un zéro coûte quand même du gas) : 64 k gas au lieu de 69 k avant les réponses. Une réponse coûte 135 k (la première d'un post, qui crée le tableau `replies`) puis 101 k.
 
 **Votes**
 - Un seul vote par adresse et par post, like ou dislike.
 - Le vote est définitif : pas de retrait ni de changement.
-- Le post doit exister.
+- Le post doit exister et ne pas être masqué (`CannotVoteHiddenPost`), y compris par son parent pour une réponse. Avant, seul le front cachait les boutons.
 
 **Retweets**
 - Retweet simple : pas de texte ajouté. Un retweet n'est pas un nouveau post (pas d'entrée dans `posts`, pas d'id) : c'est l'événement `PostReposted(id, reposter, timestamp)` qui pointe vers l'original. Le contenu, les votes et le masquage restent ceux de l'original.
-- On ne retweete pas son propre post, ni un post masqué, et une seule fois par post.
+- On ne retweete pas son propre post, ni un post masqué (ou une réponse dont le parent est masqué), et une seule fois par post.
 - Définitif : pas d'annulation pour l'instant (`hasReposted` permettrait d'ajouter un `unrepost` plus tard).
 - Le post doit exister.
 - `nbReposts` est un `uint64` rangé dans le même slot que `author` et `hidden` : pas de slot de stockage en plus (`createPost` +354 gas).
@@ -123,7 +135,7 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 
 ### Erreurs personnalisées
 
-`NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `TooManyHashtags`, `HashtagTooLong`, `PostNotFound`, `AlreadyVoted`, `CannotRepostOwnPost`, `CannotRepostHiddenPost`, `AlreadyReposted`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`.
+`NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `TooManyHashtags`, `HashtagTooLong`, `PostNotFound`, `AlreadyVoted`, `CannotRepostOwnPost`, `CannotRepostHiddenPost`, `AlreadyReposted`, `CannotVoteHiddenPost`, `CannotReplyToReply`, `CannotReplyToHiddenPost`, `TooManyReplies`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`.
 
 ### Contrat `DM` (messagerie privée)
 
@@ -233,6 +245,7 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 
 **Fil d'actualité**
 - Affiche les 10 dernières entrées, posts et retweets mélangés, du plus récent au plus ancien (ordre des blocs puis des logs).
+- Les réponses n'y figurent pas : on lit `getPost` des derniers ids par paquets de 20 et on garde les 10 derniers posts autonomes. Un retweet d'une réponse, lui, apparaît.
 - Rafraîchissement automatique toutes les minutes.
 - Lecture : `getPostsCount` donne les 10 derniers ids, dont on lit les événements `PostCreated` ; tous les événements `PostReposted` depuis le déploiement sont lus aussi. On garde les 10 plus récents, puis on lit les posts concernés (`getPost` pour les votes et le masquage, `PostCreated` pour le texte et la date) : un retweet peut pointer vers un post plus ancien que les 10 derniers. Pseudos lus via `authors(address)`.
 - Chaque post affiche le pseudo (lien vers le profil), l'adresse raccourcie, l'id, la date (locale `fr-FR`), le texte et les compteurs 👍 / 👎 / 🔁.
@@ -245,6 +258,11 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 - Page `/tag/<nom>`, insensible à la casse : `getHashtagPostsCount` et `getHashtagPosts(nom, 0, 10)` donnent le total et les 10 ids les plus récents, puis le texte et les compteurs sont lus comme pour le fil. Un post masqué apparaît avec « Ce post a été masqué. ». Un nom invalide (`/tag/café`, `/tag/2026`) affiche « Hashtag invalide » sans lecture. Rafraîchissement toutes les minutes et après une publication.
 - Page **Tendances** (`/trends`, lien dans le header) : les 5 hashtags les plus utilisés sur 7 jours. Lecture de la liste (`getHashtags` par pages de 100), puis `countHashtagPostsSince(nom, heure du dernier bloc − 7 jours)` pour chacun, en parallèle. L'heure de référence est celle du dernier bloc, comme dans le contrat. À égalité, le hashtag créé le plus récemment passe devant.
 - Limite connue : un post masqué compte dans les tendances.
+
+**Réponses**
+- Sur chaque post visible, un bouton 💬 avec le nombre de réponses déplie le fil **sous la carte**, sans changer de page : les réponses sont lues à l'ouverture seulement (`getReplies`, 50 premières, plus ancienne d'abord), suivies du formulaire de réponse (mêmes règles que la publication, bouton « Répondre », appel `replyToPost`). Sur une réponse, 💬 déplie le fil de son parent (un seul niveau) ; les réponses affichées dans un fil n'ont pas de bouton 💬.
+- Une réponse affiche « En réponse à @x » (lien vers le parent). L'id `#n` de chaque post est un lien permanent vers `/post/<n>` : le post et ses réponses déjà dépliées ; l'id d'une réponse affiche le fil de son parent. Post masqué : la carte masquée, sans réponses ni formulaire. Id invalide ou inexistant : « Post introuvable ».
+- Les réponses apparaissent dans le profil de leur auteur et sur les pages de hashtag. Une réponse dont le parent est masqué s'affiche partout comme masquée : `fetchPostsByIds` lit aussi les parents.
 
 **Votes**
 - Chaque post visible affiche deux boutons 👍 / 👎 avec leurs compteurs.
@@ -308,7 +326,8 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 ### Pas encore dans le front
 
 - Changement de pseudo, masquage de post, administration des rôles.
-- Pagination du fil au-delà de 10 entrées, et d'une page de hashtag au-delà de 10 posts.
+- Pagination du fil au-delà de 10 entrées, d'une page de hashtag au-delà de 10 posts et des réponses au-delà de 50.
+- Fil : sauter les réponses demande de lire `getPost` des derniers ids par paquets ; si les réponses deviennent très majoritaires, un index on-chain des posts autonomes serait plus efficace.
 - Tendances : un appel par hashtag ; avec beaucoup de hashtags, il faudra regrouper les lectures (Multicall3, absent de la chaîne Hardhat locale) ou les mettre en cache.
 - Annulation d'un retweet, retweet avec commentaire.
 - Lecture des retweets par plages de blocs : le fil lit aujourd'hui tous les `PostReposted` depuis le déploiement.

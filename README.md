@@ -8,7 +8,7 @@ Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/
 
 Cinq contrats :
 
-- `Social` : profils, posts, hashtags, votes, retweets et modération ;
+- `Social` : profils, posts, réponses, hashtags, votes, retweets et modération ;
 - `DM` : messagerie privée chiffrée de bout en bout ;
 - `Donations` : dons en SOC d'un auteur à un autre, 5 % brûlés au profit de la trésorerie ;
 - `SocialToken` : le token SOC, acheté et revendu en USDC à prix fixe (1 SOC = 0,001 USDC) ;
@@ -270,9 +270,18 @@ Un post peut contenir jusqu'à 5 hashtags (`#web3`, lettres sans accent, chiffre
 - Dans le front, les hashtags sont cliquables et mènent à `/tag/<nom>`. La page **Tendances** (`/trends`) affiche les 5 hashtags les plus utilisés sur les 7 derniers jours.
 - Les règles et le coût en gas sont détaillés dans [specs.md](specs.md).
 
+## Réponses
+
+On peut répondre à un post, sur un seul niveau : une réponse est rattachée à un post autonome, et on ne répond pas à une réponse (le bouton 💬 d'une réponse mène à son parent).
+
+- Une réponse est un post comme les autres pour le contrat `Social` (votes, retweets, hashtags), avec l'id de son parent. Le parent garde la liste de ses réponses (`getReplies`).
+- Si le parent est masqué, ses réponses sont considérées comme masquées : plus de votes, de retweets ni de boost.
+- Dans le front, les réponses ne sont pas dans le fil : le bouton 💬 d'un post les déplie sous lui, avec le formulaire pour répondre. Elles apparaissent aussi dans le profil, sur les pages de hashtag et sur la page du post (`/post/<id>`, lien sur son id).
+
 ## Tests des contrats
 
 ```shell
 cd back
 npx hardhat test
 ```
+
