@@ -26,7 +26,8 @@ export function toFeedItems(
 ): FeedItem[] {
   return entries.flatMap((entry): FeedItem[] => {
     const post = postById.get(entry.id);
-    if (!post) {
+    // Un post masqué (ou une réponse sous un parent masqué) n'apparaît plus du tout, retweets compris.
+    if (!post || post.hidden) {
       return [];
     }
     if (!entry.reposter) {

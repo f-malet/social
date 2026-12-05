@@ -21,13 +21,8 @@ function HashtagPosts({ name }: { name: string }) {
     return <p className="text-zinc-500">Aucun post avec #{name} pour l&apos;instant.</p>;
   }
 
-  const total = Number(posts.data.total);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-zinc-500">
-        {total} post{total > 1 ? "s" : ""}
-        {total > posts.data.items.length ? `, les ${posts.data.items.length} plus récents` : ""}
-      </p>
       <RefreshErrorNotice error={posts.error} />
       <ul className="flex flex-col gap-3">
         {posts.data.items.map((item) => (

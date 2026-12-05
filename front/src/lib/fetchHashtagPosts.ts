@@ -5,7 +5,6 @@ import { fetchPostsByIds } from "@/lib/fetchPostsByIds";
 import type { FeedItem } from "@/types/FeedItem";
 
 export type HashtagPosts = {
-  total: bigint;
   items: FeedItem[];
 };
 
@@ -15,23 +14,17 @@ export async function fetchHashtagPosts(
   publicClient: PublicClient,
   name: string,
 ): Promise<HashtagPosts> {
-  const [total, ids] = await Promise.all([
-    publicClient.readContract({
-      ...socialContract,
-      functionName: "getHashtagPostsCount",
-      args: [name],
-    }),
-    publicClient.readContract({
-      ...socialContract,
-      functionName: "getHashtagPosts",
-      args: [name, 0n, BigInt(FEED_SIZE)],
-    }),
-  ]);
+  const ids = await publicClient.readContract({
+    ...socialContract,
+    functionName: "getHashtagPosts",
+    args: [name, 0n, BigInt(FEED_SIZE)],
+  });
 
   const postById = await fetchPostsByIds(publicClient, [...ids]);
   const items = ids.flatMap((id): FeedItem[] => {
     const post = postById.get(id);
-    return post ? [{ kind: "post", post }] : [];
+    // Un post masqué n'apparaît plus du tout.
+    return post && !post.hidden ? [{ kind: "post", post }] : [];
   });
-  return { total, items };
+  return { items };
 }

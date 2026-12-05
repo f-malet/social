@@ -22,11 +22,14 @@ function Thread({ id }: { id: bigint }) {
   }
 
   const root = thread.data;
+  if (root.hidden) {
+    return <p className="text-zinc-500">Ce post a été masqué.</p>;
+  }
   return (
     <div className="flex flex-col gap-4">
       <RefreshErrorNotice error={thread.error} />
       <PostCard post={root} inThread />
-      {root.hidden ? null : <Replies parentId={root.id} total={root.nbReplies} />}
+      <Replies parentId={root.id} total={root.nbReplies} />
     </div>
   );
 }

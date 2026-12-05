@@ -26,6 +26,11 @@ export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?
   // Un seul niveau : déplier une réponse montre le fil de son parent.
   const rootId = post.isReply ? post.parentId : post.id;
 
+  // Un post masqué (ou une réponse sous un parent masqué) n'est plus affiché du tout.
+  if (post.hidden) {
+    return null;
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <article className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
@@ -62,48 +67,33 @@ export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?
           </p>
         ) : null}
 
-        {post.hidden ? (
-          <p className="mt-3 text-sm italic text-zinc-500">
-            Ce post a été masqué.
-          </p>
-        ) : (
-          <p className="mt-3 whitespace-pre-wrap break-words text-zinc-800 dark:text-zinc-200">
-            <PostContent content={post.content} />
-          </p>
-        )}
+        <p className="mt-3 whitespace-pre-wrap break-words text-zinc-800 dark:text-zinc-200">
+          <PostContent content={post.content} />
+        </p>
 
-        {post.hidden ? (
-          <footer className="mt-3 flex gap-4 text-sm text-zinc-500">
-            <span>👍 {post.nbLikes.toString()}</span>
-            <span>👎 {post.nbDislikes.toString()}</span>
-            <span>🔁 {post.nbReposts.toString()}</span>
-            {post.isReply ? null : <span>💬 {post.nbReplies.toString()}</span>}
-          </footer>
-        ) : (
-          <footer className="mt-3 flex flex-wrap items-start gap-2">
-            <VoteButtons post={post} />
-            <RepostButton post={post} />
-            {inThread ? null : (
-              <button
-                type="button"
-                onClick={() => setShowReplies((shown) => !shown)}
-                aria-expanded={showReplies}
-                title={post.isReply ? "Voir la conversation" : "Voir les réponses et répondre"}
-                className={`flex items-center gap-1 rounded-lg border px-2 py-1 ${
-                  showReplies
-                    ? "border-zinc-950 font-semibold text-zinc-950 dark:border-zinc-50 dark:text-zinc-50"
-                    : "border-zinc-200 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                }`}
-              >
-                💬{post.isReply ? null : <span>{post.nbReplies.toString()}</span>}
-              </button>
-            )}
-            <BoostButton post={post} />
-            <HideButton post={post} />
-          </footer>
-        )}
+        <footer className="mt-3 flex flex-wrap items-start gap-2">
+          <VoteButtons post={post} />
+          <RepostButton post={post} />
+          {inThread ? null : (
+            <button
+              type="button"
+              onClick={() => setShowReplies((shown) => !shown)}
+              aria-expanded={showReplies}
+              title={post.isReply ? "Voir la conversation" : "Voir les réponses et répondre"}
+              className={`flex items-center gap-1 rounded-lg border px-2 py-1 ${
+                showReplies
+                  ? "border-zinc-950 font-semibold text-zinc-950 dark:border-zinc-50 dark:text-zinc-50"
+                  : "border-zinc-200 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+              }`}
+            >
+              💬{post.isReply ? null : <span>{post.nbReplies.toString()}</span>}
+            </button>
+          )}
+          <BoostButton post={post} />
+          <HideButton post={post} />
+        </footer>
       </article>
-      {showReplies && !post.hidden ? (
+      {showReplies ? (
         <Replies parentId={rootId} total={post.isReply ? 0n : post.nbReplies} />
       ) : null}
     </div>

@@ -16,6 +16,7 @@ export async function fetchReplies(publicClient: PublicClient, id: bigint): Prom
   const postById = await fetchPostsByIds(publicClient, [...replyIds]);
   return replyIds.flatMap((replyId) => {
     const reply = postById.get(replyId);
-    return reply ? [reply] : [];
+    // Une réponse masquée n'apparaît plus du tout.
+    return reply && !reply.hidden ? [reply] : [];
   });
 }

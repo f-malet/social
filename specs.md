@@ -247,30 +247,29 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 - Lecture : `getPostsCount` donne les 10 derniers ids, dont on lit les événements `PostCreated` ; tous les événements `PostReposted` depuis le déploiement sont lus aussi. On garde les 10 plus récents, puis on lit les posts concernés (`getPost` pour les votes et le masquage, `PostCreated` pour le texte et la date) : un retweet peut pointer vers un post plus ancien que les 10 derniers. Pseudos lus via `authors(address)`.
 - Chaque post affiche le pseudo (lien vers le profil), l'adresse raccourcie, l'id, la date (locale `fr-FR`), le texte et les compteurs 👍 / 👎 / 🔁.
 - Un retweet affiche le post d'origine sous une ligne « 🔁 @pseudo a retweeté » (lien vers le profil). Un même post peut apparaître deux fois, comme post et comme retweet.
-- Un post masqué affiche « Ce post a été masqué. » à la place du texte.
+- Un post masqué n'est plus affiché du tout, ni ses retweets ; une réponse dont le parent est masqué non plus (`fetchPostsByIds` lit aussi les parents). Le fil peut donc montrer moins de 10 entrées.
 - États gérés : chargement, erreur de lecture (nœud local arrêté ?), fil vide.
 
 **Hashtags**
 - Dans le texte des posts, chaque hashtag est un lien vers `/tag/<nom>`, en gardant la casse écrite (`#Web3` mène à `/tag/web3`).
-- Page `/tag/<nom>`, insensible à la casse : `getHashtagPostsCount` et `getHashtagPosts(nom, 0, 10)` donnent le total et les 10 ids les plus récents, puis le texte et les compteurs sont lus comme pour le fil. Un post masqué apparaît avec « Ce post a été masqué. ». Un nom invalide (`/tag/café`, `/tag/2026`) affiche « Hashtag invalide » sans lecture. Rafraîchissement toutes les minutes et après une publication.
+- Page `/tag/<nom>`, insensible à la casse : `getHashtagPosts(nom, 0, 10)` donne les 10 ids les plus récents, puis le texte et les compteurs sont lus comme pour le fil. Les posts masqués sont écartés. Un nom invalide (`/tag/café`, `/tag/2026`) affiche « Hashtag invalide » sans lecture. Rafraîchissement toutes les minutes et après une publication.
 - Page **Tendances** (`/trends`, lien dans le header) : les 5 hashtags les plus utilisés sur 7 jours. Lecture de la liste (`getHashtags` par pages de 100), puis `countHashtagPostsSince(nom, heure du dernier bloc − 7 jours)` pour chacun, en parallèle. L'heure de référence est celle du dernier bloc, comme dans le contrat. À égalité, le hashtag créé le plus récemment passe devant.
-- Limite connue : un post masqué compte dans les tendances.
+- Limite connue : un post masqué compte dans les tendances, et dans le compteur 💬 de son parent.
 
 **Réponses**
 - Sur chaque post visible, un bouton 💬 avec le nombre de réponses déplie le fil **sous la carte**, sans changer de page : les réponses sont lues à l'ouverture seulement (`getReplies`, 50 premières, plus ancienne d'abord), suivies du formulaire de réponse (mêmes règles que la publication, bouton « Répondre », appel `replyToPost`). Sur une réponse, 💬 déplie le fil de son parent (un seul niveau) ; les réponses affichées dans un fil n'ont pas de bouton 💬.
-- Une réponse affiche « En réponse à @x » (lien vers le parent). L'id `#n` de chaque post est un lien permanent vers `/post/<n>` : le post et ses réponses déjà dépliées ; l'id d'une réponse affiche le fil de son parent. Post masqué : la carte masquée, sans réponses ni formulaire. Id invalide ou inexistant : « Post introuvable ».
-- Les réponses apparaissent dans le profil de leur auteur et sur les pages de hashtag. Une réponse dont le parent est masqué s'affiche partout comme masquée : `fetchPostsByIds` lit aussi les parents.
+- Une réponse affiche « En réponse à @x » (lien vers le parent). L'id `#n` de chaque post est un lien permanent vers `/post/<n>` : le post et ses réponses déjà dépliées ; l'id d'une réponse affiche le fil de son parent. Post masqué : seulement « Ce post a été masqué. ». Id invalide ou inexistant : « Post introuvable ».
+- Les réponses apparaissent dans le profil de leur auteur et sur les pages de hashtag. Une réponse masquée, ou dont le parent est masqué, n'est affichée nulle part.
 
 **Masquage**
 - Sur chaque post visible, un bouton « 🙈 Masquer » apparaît pour son auteur et pour les admins (`isAdmin` lu dans le contrat), seulement sur le bon réseau.
-- Le masquage est définitif : un premier clic demande confirmation (« C'est définitif »), le second envoie `hidePost`. Après confirmation de la transaction, toutes les données sont rechargées : le post s'affiche « masqué » partout, ses réponses aussi.
+- Le masquage est définitif : un premier clic demande confirmation (« C'est définitif »), le second envoie `hidePost`. Après confirmation de la transaction, toutes les données sont rechargées : le post disparaît partout, ses réponses aussi.
 
 **Votes**
 - Chaque post visible affiche deux boutons 👍 / 👎 avec leurs compteurs.
 - Les boutons ne sont actifs que si le wallet est connecté, sur le bon réseau, inscrit, et n'a pas encore voté sur ce post.
 - Les votes de l'utilisateur sont lus dans les événements `PostLiked` / `PostDisliked` filtrés sur son adresse (`voter` est indexé) ; le vote déjà émis est mis en évidence.
 - Après confirmation de la transaction, le fil et les votes sont rechargés.
-- Un post masqué affiche les compteurs sans boutons.
 
 **Retweets**
 - Bouton 🔁 avec le compteur, à côté des votes.
