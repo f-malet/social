@@ -111,16 +111,6 @@ contract Social is Ownable {
     emit AuthorRegistered(msg.sender, pseudo);
   }
 
-  function changePseudo(string calldata pseudo) external onlyRegistered {
-    bytes32 newHash = _pseudoHash(pseudo);
-    bytes32 oldHash = _pseudoHash(authors[msg.sender].pseudo);
-    if (newHash != oldHash) {
-      _reservePseudo(newHash, pseudo);
-      delete pseudoOwners[oldHash];
-    }
-    authors[msg.sender].pseudo = pseudo;
-  }
-
   function promoteAdmin(address user) external onlyOwner {
     if (isAdmin[user]) {
       revert AlreadyAdmin(user);

@@ -170,83 +170,6 @@ describe("Social", function () {
     });
   });
 
-  describe("changePseudo", function () {
-    describe("checks", function () {
-      it("Should revert when the author is not registered", async function () {
-        const { social, alice } = await networkHelpers.loadFixture(deployFixture);
-
-        await expect(social.connect(alice).changePseudo("alice"))
-          .to.be.revertedWithCustomError(social, "NotRegistered")
-          .withArgs(alice.address);
-      });
-
-      it("Should revert when the new pseudo is empty", async function () {
-        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
-
-        await expect(
-          social.connect(alice).changePseudo(""),
-        ).to.be.revertedWithCustomError(social, "EmptyPseudo");
-      });
-
-      it("Should revert when the new pseudo is longer than 12 characters", async function () {
-        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
-
-        await expect(social.connect(alice).changePseudo("abcdefghijklm"))
-          .to.be.revertedWithCustomError(social, "PseudoTooLong")
-          .withArgs("abcdefghijklm");
-      });
-
-      it("Should revert when the new pseudo contains an invalid character", async function () {
-        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
-
-        await expect(social.connect(alice).changePseudo("alice!"))
-          .to.be.revertedWithCustomError(social, "InvalidPseudoCharacter")
-          .withArgs("alice!");
-      });
-
-      it("Should revert when the new pseudo is already taken", async function () {
-        const { social, bob } = await networkHelpers.loadFixture(authorsFixture);
-
-        await expect(social.connect(bob).changePseudo("ALICE"))
-          .to.be.revertedWithCustomError(social, "PseudoTaken")
-          .withArgs("ALICE");
-      });
-    });
-
-    describe("effects", function () {
-      it("Should store the new pseudo of the author", async function () {
-        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
-
-        await social.connect(alice).changePseudo("alice2");
-
-        const author = await social.authors(alice.address);
-        expect(author.pseudo).to.equal("alice2");
-      });
-
-      it("Should release the old pseudo so another author can take it", async function () {
-        const { social, alice, bob } = await networkHelpers.loadFixture(aliceFixture);
-        await social.connect(alice).changePseudo("alice2");
-
-        await social.connect(bob).register("alice");
-
-        const author = await social.authors(bob.address);
-        expect(author.pseudo).to.equal("alice");
-      });
-
-      it("Should allow an author to change only the case of their pseudo", async function () {
-        const { social, alice, bob } = await networkHelpers.loadFixture(aliceFixture);
-
-        await social.connect(alice).changePseudo("Alice");
-
-        const author = await social.authors(alice.address);
-        expect(author.pseudo).to.equal("Alice");
-        await expect(social.connect(bob).register("alice"))
-          .to.be.revertedWithCustomError(social, "PseudoTaken")
-          .withArgs("alice");
-      });
-    });
-  });
-
   describe("getAuthorByPseudo", function () {
     describe("checks", function () {
       it("Should revert when the pseudo is empty", async function () {
@@ -292,23 +215,6 @@ describe("Social", function () {
         const { social } = await networkHelpers.loadFixture(aliceFixture);
 
         expect(await social.getAuthorByPseudo("bob")).to.equal(ethers.ZeroAddress);
-      });
-
-      it("Should follow a pseudo change", async function () {
-        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
-
-        await social.connect(alice).changePseudo("alice2");
-
-        expect(await social.getAuthorByPseudo("alice")).to.equal(ethers.ZeroAddress);
-        expect(await social.getAuthorByPseudo("alice2")).to.equal(alice.address);
-      });
-
-      it("Should keep the author when only the case of the pseudo changes", async function () {
-        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
-
-        await social.connect(alice).changePseudo("Alice");
-
-        expect(await social.getAuthorByPseudo("alice")).to.equal(alice.address);
       });
     });
   });

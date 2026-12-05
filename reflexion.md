@@ -106,7 +106,7 @@ Constat : une partie des données est immuable, une autre non.
 |---|---|---|
 | Auteur, texte, date d'un post | Événement `PostCreated` | Jamais |
 | `hidden`, likes, dislikes | `getPost(id)` | Oui |
-| Pseudo | `authors(address)` | Rarement (`changePseudo`) |
+| Pseudo | `authors(address)` | Jamais |
 
 Les RPC n'offrent pas de cache exploitable : JSON-RPC passe par `POST`, et le cache des fournisseurs n'est ni maîtrisé ni garanti. Le cache serait donc côté front, en plusieurs étapes possibles :
 

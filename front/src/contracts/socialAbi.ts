@@ -505,19 +505,6 @@ export const socialAbi = [
     "inputs": [
       {
         "internalType": "string",
-        "name": "pseudo",
-        "type": "string"
-      }
-    ],
-    "name": "changePseudo",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "string",
         "name": "name",
         "type": "string"
       },

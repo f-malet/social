@@ -18,7 +18,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
 - Cinq contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)), `contracts/Donations.sol` (dons en SOC, voir [Contrat `Donations`](#contrat-donations-dons-en-soc)), `contracts/SocialToken.sol` et `contracts/Boosts.sol` (voir [Token SOC et trésorerie](#token-soc-et-trésorerie)). `contracts/mocks/MockUSDC.sol` sert seulement aux tests et à la chaîne locale.
-- Tests d'intégration TypeScript dans `test/` (231 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
+- Tests d'intégration TypeScript dans `test/` (221 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
 - Déploiement Ignition : un module par brique (`Social.ts`, `DM.ts`, `Token.ts` pour SocialToken et Boosts, `Donations.ts` qui réutilise `Token.ts`), et un module global par environnement : `Local.ts` (tout, MockUSDC compris, dans l'ordre Social, DM, MockUSDC, SocialToken, Boosts, Donations, pour des adresses fixes sur un nœud neuf ; utilisé par `npm run chain`) et `Deploy.ts` (Base Sepolia, Base ; adresse de l'USDC en paramètre). Détails dans le [README](README.md#comment-le-déploiement-est-organisé).
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
@@ -55,7 +55,6 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 | Fonction | Accès | Description |
 |---|---|---|
 | `register(pseudo)` | Tout le monde | Inscrit l'appelant avec un pseudo |
-| `changePseudo(pseudo)` | Inscrit | Change le pseudo, libère l'ancien |
 | `createPost(content)` | Inscrit | Publie un post |
 | `likePost(id)` | Inscrit | Like un post |
 | `dislikePost(id)` | Inscrit | Dislike un post |
@@ -82,8 +81,8 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 - De 1 à 12 caractères.
 - Insensible à la casse : l'unicité repose sur le hash du pseudo normalisé en minuscules.
 - Une seule inscription par adresse.
-- `changePseudo` libère l'ancien pseudo et accepte un changement de casse seul.
-- Chaque pseudo pris enregistre l'adresse de son propriétaire (`pseudoOwners`) : c'est ce qui permet `getAuthorByPseudo`. Le slot de stockage est le même qu'avec un simple booléen, donc pas de gas en plus à l'inscription. Après un changement de pseudo, l'ancien ne mène plus à personne et peut être repris.
+- Un pseudo est définitif : il ne peut pas être changé.
+- Chaque pseudo pris enregistre l'adresse de son propriétaire (`pseudoOwners`) : c'est ce qui permet `getAuthorByPseudo`. Le slot de stockage est le même qu'avec un simple booléen, donc pas de gas en plus à l'inscription.
 
 **Posts**
 - Non vide, 640 octets maximum côté contrat (la limite de 160 caractères est imposée par le front).
@@ -130,8 +129,6 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 ### Événements
 
 `AuthorRegistered`, `PostCreated`, `PostLiked`, `PostDisliked`, `PostReposted`, `PostHidden`, `AdminPromoted`, `AdminRevoked`.
-
-`changePseudo` n'émet pas d'événement.
 
 ### Erreurs personnalisées
 
@@ -325,7 +322,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 
 ### Pas encore dans le front
 
-- Changement de pseudo, masquage de post, administration des rôles.
+- Masquage de post, administration des rôles.
 - Pagination du fil au-delà de 10 entrées, d'une page de hashtag au-delà de 10 posts et des réponses au-delà de 50.
 - Fil : sauter les réponses demande de lire `getPost` des derniers ids par paquets ; si les réponses deviennent très majoritaires, un index on-chain des posts autonomes serait plus efficace.
 - Tendances : un appel par hashtag ; avec beaucoup de hashtags, il faudra regrouper les lectures (Multicall3, absent de la chaîne Hardhat locale) ou les mettre en cache.
