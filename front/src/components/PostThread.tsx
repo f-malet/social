@@ -29,7 +29,7 @@ function Thread({ id }: { id: bigint }) {
     <div className="flex flex-col gap-4">
       <RefreshErrorNotice error={thread.error} />
       <PostCard post={root} inThread />
-      <Replies parentId={root.id} total={root.nbReplies} />
+      <Replies parentId={root.id} />
     </div>
   );
 }

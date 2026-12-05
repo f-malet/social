@@ -19,6 +19,13 @@ export function compareEntries(a: FeedEntry, b: FeedEntry): number {
   return b.logIndex - a.logIndex;
 }
 
+// Position d'une entrée dans la chaîne : la page suivante reprend juste après la dernière affichée.
+export type EntryCursor = { blockNumber: bigint; logIndex: number };
+
+export function isOlderThan(entry: FeedEntry, cursor: EntryCursor): boolean {
+  return compareEntries(entry, { ...entry, ...cursor }) > 0;
+}
+
 export function toFeedItems(
   entries: FeedEntry[],
   postById: Map<bigint, FeedPost>,

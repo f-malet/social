@@ -1,6 +1,7 @@
 "use client";
 
-import { FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
+import { dedupeFeedItems, FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
+import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { useFeed } from "@/hooks/useFeed";
 import { useMyReposts } from "@/hooks/useMyReposts";
@@ -26,25 +27,34 @@ export function Feed() {
     return <p className="text-red-600">{getReadErrorMessage(feed.error)}</p>;
   }
 
-  if (feed.data.length === 0) {
+  const items = dedupeFeedItems(feed.data.pages.flatMap((page) => page.items));
+
+  if (items.length === 0 && !feed.hasNextPage) {
     return <p className="text-zinc-500">Aucun post pour l&apos;instant.</p>;
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <RefreshErrorNotice error={feed.error} />
+      <RefreshErrorNotice error={feed.isFetchNextPageError ? null : feed.error} />
       {myActivityError ? (
         <p className="text-red-600">
           Impossible de lire tes votes et retweets. {getReadErrorMessage(myActivityError)}
         </p>
       ) : null}
       <ul className="flex flex-col gap-3">
-        {feed.data.map((item) => (
+        {items.map((item) => (
           <li key={getFeedItemKey(item)}>
             <FeedItemCard item={item} />
           </li>
         ))}
       </ul>
+      <LoadMoreButton
+        hasNextPage={feed.hasNextPage}
+        isFetchingNextPage={feed.isFetchingNextPage}
+        isFetchNextPageError={feed.isFetchNextPageError}
+        error={feed.error}
+        fetchNextPage={() => feed.fetchNextPage()}
+      />
     </div>
   );
 }

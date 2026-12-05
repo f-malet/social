@@ -94,7 +94,7 @@ export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?
         </footer>
       </article>
       {showReplies ? (
-        <Replies parentId={rootId} total={post.isReply ? 0n : post.nbReplies} />
+        <Replies parentId={rootId} />
       ) : null}
     </div>
   );

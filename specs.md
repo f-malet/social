@@ -241,10 +241,11 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 - Les erreurs du contrat sont traduites en messages lisibles.
 
 **Fil d'actualité**
-- Affiche les 10 dernières entrées, posts et retweets mélangés, du plus récent au plus ancien (ordre des blocs puis des logs).
+- Affiche les entrées par pages de 10, posts et retweets mélangés, du plus récent au plus ancien (ordre des blocs puis des logs). Un bouton « Voir plus » charge la page suivante ; à la fin, « Tu as tout vu ».
+- Pagination par curseur (`useInfiniteQuery`) : chaque page repart de la dernière entrée affichée (bloc et position du log) pour les retweets, et du plus petit id de post autonome retenu pour les posts. Un retweet tombé entre deux pages n'est ni perdu ni doublé. Au rafraîchissement, les pages déjà chargées sont relues dans l'ordre.
 - Les réponses n'y figurent pas : on lit `getPost` des derniers ids par paquets de 20 et on garde les 10 derniers posts autonomes. Un retweet d'une réponse, lui, apparaît.
 - Rafraîchissement automatique toutes les minutes.
-- Lecture : `getPostsCount` donne les 10 derniers ids, dont on lit les événements `PostCreated` ; tous les événements `PostReposted` depuis le déploiement sont lus aussi. On garde les 10 plus récents, puis on lit les posts concernés (`getPost` pour les votes et le masquage, `PostCreated` pour le texte et la date) : un retweet peut pointer vers un post plus ancien que les 10 derniers. Pseudos lus via `authors(address)`.
+- Lecture : pour chaque page, les 10 posts autonomes suivants (en partant de `getPostsCount`), dont on lit les événements `PostCreated` ; tous les événements `PostReposted` depuis le déploiement sont lus aussi. On garde les 10 plus récents, puis on lit les posts concernés (`getPost` pour les votes et le masquage, `PostCreated` pour le texte et la date) : un retweet peut pointer vers un post plus ancien que les 10 derniers. Pseudos lus via `authors(address)`.
 - Chaque post affiche le pseudo (lien vers le profil), l'adresse raccourcie, l'id, la date (locale `fr-FR`), le texte et les compteurs 👍 / 👎 / 🔁.
 - Un retweet affiche le post d'origine sous une ligne « 🔁 @pseudo a retweeté » (lien vers le profil). Un même post peut apparaître deux fois, comme post et comme retweet.
 - Un post masqué n'est plus affiché du tout, ni ses retweets ; une réponse dont le parent est masqué non plus (`fetchPostsByIds` lit aussi les parents). Le fil peut donc montrer moins de 10 entrées.
@@ -252,12 +253,12 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 
 **Hashtags**
 - Dans le texte des posts, chaque hashtag est un lien vers `/tag/<nom>`, en gardant la casse écrite (`#Web3` mène à `/tag/web3`).
-- Page `/tag/<nom>`, insensible à la casse : `getHashtagPosts(nom, 0, 10)` donne les 10 ids les plus récents, puis le texte et les compteurs sont lus comme pour le fil. Les posts masqués sont écartés. Un nom invalide (`/tag/café`, `/tag/2026`) affiche « Hashtag invalide » sans lecture. Rafraîchissement toutes les minutes et après une publication.
+- Page `/tag/<nom>`, insensible à la casse : `getHashtagPosts(nom, offset, 10)` donne les ids par pages de 10, du plus récent au plus ancien (« Voir plus »), puis le texte et les compteurs sont lus comme pour le fil. Les posts masqués sont écartés. Un nom invalide (`/tag/café`, `/tag/2026`) affiche « Hashtag invalide » sans lecture. Rafraîchissement toutes les minutes et après une publication.
 - Page **Tendances** (`/trends`, lien dans le header) : les 5 hashtags les plus utilisés sur 7 jours. Lecture de la liste (`getHashtags` par pages de 100), puis `countHashtagPostsSince(nom, heure du dernier bloc − 7 jours)` pour chacun, en parallèle. L'heure de référence est celle du dernier bloc, comme dans le contrat. À égalité, le hashtag créé le plus récemment passe devant.
 - Limite connue : un post masqué compte dans les tendances, et dans le compteur 💬 de son parent.
 
 **Réponses**
-- Sur chaque post visible, un bouton 💬 avec le nombre de réponses déplie le fil **sous la carte**, sans changer de page : les réponses sont lues à l'ouverture seulement (`getReplies`, 50 premières, plus ancienne d'abord), suivies du formulaire de réponse (mêmes règles que la publication, bouton « Répondre », appel `replyToPost`). Sur une réponse, 💬 déplie le fil de son parent (un seul niveau) ; les réponses affichées dans un fil n'ont pas de bouton 💬.
+- Sur chaque post visible, un bouton 💬 avec le nombre de réponses déplie le fil **sous la carte**, sans changer de page : les réponses sont lues à l'ouverture seulement (`getReplies` par pages de 10, plus ancienne d'abord, « Voir plus » s'il en reste), suivies du formulaire de réponse (mêmes règles que la publication, bouton « Répondre », appel `replyToPost`). Sur une réponse, 💬 déplie le fil de son parent (un seul niveau) ; les réponses affichées dans un fil n'ont pas de bouton 💬.
 - Une réponse affiche « En réponse à @x » (lien vers le parent). L'id `#n` de chaque post est un lien permanent vers `/post/<n>` : le post et ses réponses déjà dépliées ; l'id d'une réponse affiche le fil de son parent. Post masqué : seulement « Ce post a été masqué. ». Id invalide ou inexistant : « Post introuvable ».
 - Les réponses apparaissent dans le profil de leur auteur et sur les pages de hashtag. Une réponse masquée, ou dont le parent est masqué, n'est affichée nulle part.
 
@@ -285,7 +286,7 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 **Profil**
 - Page `/u/<pseudo>`, insensible à la casse : le pseudo de l'URL est résolu avec `getAuthorByPseudo`. Pseudo mal formé ou libre : « Profil introuvable ».
 - En-tête : pseudo (avec sa casse réelle, lu via `authors`), adresse raccourcie, nombre de posts, et bouton « Envoyer un message » (`/messages?to=…`) sauf sur son propre profil.
-- Section « Posts et retweets » : les 10 dernières entrées de l'auteur, du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter` (tous deux indexés), puis lecture des posts concernés. Mêmes cartes que le fil (votes, retweet, lien ✉️), rafraîchissement toutes les minutes.
+- Section « Posts et retweets » : les entrées de l'auteur par pages de 10 (« Voir plus »), du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter` (tous deux indexés), puis lecture des posts concernés. Mêmes cartes que le fil (votes, retweet, lien ✉️), rafraîchissement toutes les minutes.
 - Lien « Mon profil » dans le header, visible quand le compte connecté est inscrit.
 
 **Dons**
@@ -330,7 +331,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 
 ### Pas encore dans le front
 
-- Pagination du fil au-delà de 10 entrées, d'une page de hashtag au-delà de 10 posts et des réponses au-delà de 50.
+- Chargement automatique au défilement : « Voir plus » reste un bouton, pour ne pas multiplier les lectures RPC sans action de l'utilisateur.
 - Fil : sauter les réponses demande de lire `getPost` des derniers ids par paquets ; si les réponses deviennent très majoritaires, un index on-chain des posts autonomes serait plus efficace.
 - Tendances : un appel par hashtag ; avec beaucoup de hashtags, il faudra regrouper les lectures (Multicall3, absent de la chaîne Hardhat locale) ou les mettre en cache.
 - Annulation d'un retweet, retweet avec commentaire.

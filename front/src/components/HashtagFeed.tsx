@@ -1,6 +1,7 @@
 "use client";
 
-import { FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
+import { dedupeFeedItems, FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
+import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { useHashtagPosts } from "@/hooks/useHashtagPosts";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
@@ -17,20 +18,29 @@ function HashtagPosts({ name }: { name: string }) {
     return <p className="text-red-600">{getReadErrorMessage(posts.error)}</p>;
   }
 
-  if (posts.data.items.length === 0) {
+  const items = dedupeFeedItems(posts.data.pages.flatMap((page) => page.items));
+
+  if (items.length === 0 && !posts.hasNextPage) {
     return <p className="text-zinc-500">Aucun post avec #{name} pour l&apos;instant.</p>;
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <RefreshErrorNotice error={posts.error} />
+      <RefreshErrorNotice error={posts.isFetchNextPageError ? null : posts.error} />
       <ul className="flex flex-col gap-3">
-        {posts.data.items.map((item) => (
+        {items.map((item) => (
           <li key={getFeedItemKey(item)}>
             <FeedItemCard item={item} />
           </li>
         ))}
       </ul>
+      <LoadMoreButton
+        hasNextPage={posts.hasNextPage}
+        isFetchingNextPage={posts.isFetchingNextPage}
+        isFetchNextPageError={posts.isFetchNextPageError}
+        error={posts.error}
+        fetchNextPage={() => posts.fetchNextPage()}
+      />
     </div>
   );
 }

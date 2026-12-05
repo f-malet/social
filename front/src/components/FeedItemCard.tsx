@@ -16,6 +16,20 @@ export function getFeedItemKey(item: FeedItem): string {
   return `repost-${item.post.id}-${item.reposter}`;
 }
 
+// Les pages d'une liste mises bout à bout. Si la liste a bougé entre deux lectures, une entrée
+// peut se retrouver sur deux pages : on ne la montre qu'une fois.
+export function dedupeFeedItems(items: FeedItem[]): FeedItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = getFeedItemKey(item);
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
+
 export function FeedItemCard({ item }: { item: FeedItem }) {
   if (item.kind === "post") {
     return <PostCard post={item.post} />;
