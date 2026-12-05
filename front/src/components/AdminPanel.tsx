@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import { isAddress, zeroAddress } from "viem";
 import type { Address } from "viem";
 import { useAccount, usePublicClient, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
+import { DonationFeeForm } from "@/components/DonationFeeForm";
 import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { socialContract } from "@/config/socialContract";
 import { useAdmins } from "@/hooks/useAdmins";
@@ -178,8 +179,8 @@ export function AdminPanel() {
       <div>
         <h1 className="text-2xl font-semibold text-zinc-950 dark:text-zinc-50">Administration</h1>
         <p className="text-sm text-zinc-500">
-          Les admins peuvent masquer n&apos;importe quel post. Seul le propriétaire du contrat les
-          nomme ou les retire.
+          Les admins peuvent masquer n&apos;importe quel post. Seul le propriétaire des contrats
+          les nomme ou les retire, et règle les paramètres ci-dessous.
         </p>
       </div>
       <div className={PANEL_CLASSES}>
@@ -187,6 +188,9 @@ export function AdminPanel() {
       </div>
       <div className={PANEL_CLASSES}>
         <PromoteForm />
+      </div>
+      <div className={PANEL_CLASSES}>
+        <DonationFeeForm />
       </div>
     </section>
   );

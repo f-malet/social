@@ -18,7 +18,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
 - Cinq contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)), `contracts/Donations.sol` (dons en SOC, voir [Contrat `Donations`](#contrat-donations-dons-en-soc)), `contracts/SocialToken.sol` et `contracts/Boosts.sol` (voir [Token SOC et trésorerie](#token-soc-et-trésorerie)). `contracts/mocks/MockUSDC.sol` sert seulement aux tests et à la chaîne locale.
-- Tests d'intégration TypeScript dans `test/` (221 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
+- Tests d'intégration TypeScript dans `test/` (228 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
 - Déploiement Ignition : un module par brique (`Social.ts`, `DM.ts`, `Token.ts` pour SocialToken et Boosts, `Donations.ts` qui réutilise `Token.ts`), et un module global par environnement : `Local.ts` (tout, MockUSDC compris, dans l'ordre Social, DM, MockUSDC, SocialToken, Boosts, Donations, pour des adresses fixes sur un nœud neuf ; utilisé par `npm run chain`) et `Deploy.ts` (Base Sepolia, Base ; adresse de l'USDC en paramètre). Détails dans le [README](README.md#comment-le-déploiement-est-organisé).
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
@@ -163,33 +163,36 @@ Le contrat ne chiffre rien et ne voit jamais un message en clair : il sert d'ann
 
 ### Contrat `Donations` (dons en SOC)
 
-Un auteur inscrit envoie des SOC à un autre. **5 % sont brûlés** : l'USDC qui les garantissait devient de l'excédent dans `SocialToken`, c'est-à-dire du revenu pour la trésorerie. Le reste va directement du donateur au destinataire : le contrat ne détient jamais de SOC. Chaque don est enregistré pour que d'autres fonctionnalités puissent s'appuyer dessus (par exemple, réserver quelque chose aux donateurs).
+Un auteur inscrit envoie des SOC à un autre. **Une commission est brûlée** (5 % au déploiement, réglable par l'owner de 0 à 50 %) : l'USDC qui les garantissait devient de l'excédent dans `SocialToken`, c'est-à-dire du revenu pour la trésorerie. Le reste va directement du donateur au destinataire : le contrat ne détient jamais de SOC. Chaque don est enregistré pour que d'autres fonctionnalités puissent s'appuyer dessus (par exemple, réserver quelque chose aux donateurs).
 
 Pourquoi un contrat plutôt qu'un simple `transfer` de SOC : un transfert direct ne prélève pas de commission, ne vérifie pas l'inscription sur Social et ne distingue pas un don d'un autre transfert. Pourquoi un contrat séparé plutôt qu'une fonction de `SocialToken` : le token reste indépendant de Social (il ne connaît que l'USDC), comme pour `Boosts`.
 
 | Élément | Contenu |
 |---|---|
 | `token`, `social` | Adresses de `SocialToken` et de `Social`, fixées au déploiement (`immutable`) |
-| `DONATION_FEE_BPS` | 500, soit 5 % (en points de base, sur 10 000) |
+| `donationFeeBps` | Commission en points de base sur 10 000 (public) : 500, soit 5 %, au déploiement |
+| `MAX_DONATION_FEE_BPS` | 5 000, soit 50 % : un don garde au moins la moitié de sa valeur |
 | `donated` | `donateur → destinataire → total` (public), en unités de SOC, commission comprise |
 
 | Fonction | Accès | Description |
 |---|---|---|
 | `donate(to, amount)` | Donateur et destinataire inscrits | Après un `approve(Donations, amount)` sur `SocialToken` |
+| `setDonationFeeBps(feeBps)` | Owner (`Ownable`, le déployeur) | Change la commission des dons suivants, de 0 à `MAX_DONATION_FEE_BPS` |
 | `donateWithPermit(to, amount, deadline, v, r, s)` | Idem | Une seule transaction : le `permit` signé remplace l'`approve` (dans un `try/catch`, comme `Boosts.boostWithPermit`) |
 
 **Règles**
 - Montant non nul, pas de don à soi-même, donateur **et** destinataire inscrits sur Social.
-- Commission = `amount × 500 / 10 000`, **arrondie vers le haut** (`Math.mulDiv`, `Rounding.Ceil`), en faveur de la trésorerie. Pour 100 SOC : 5 brûlés, 95 reçus.
+- Commission = `amount × donationFeeBps / 10 000`, **arrondie vers le haut** (`Math.mulDiv`, `Rounding.Ceil`), en faveur de la trésorerie. Pour 100 SOC à 5 % : 5 brûlés, 95 reçus. À 0 %, rien n'est brûlé.
+- Changer la commission ne touche que les dons suivants : la commission de chaque don passé reste dans son événement `Donation`. Au-delà de 50 % : `DonationFeeTooHigh(feeBps, max)` ; un autre compte que l'owner : `OwnableUnauthorizedAccount`.
 - Ordre checks-effects-interactions : `donated` et l'event, puis `token.burnFrom(donateur, commission)` et `token.transferFrom(donateur, destinataire, amount − commission)`. Les deux consomment l'autorisation donnée au contrat, qui doit donc valoir `amount`.
 - Autorisation ou solde insuffisants : `ERC20InsufficientAllowance` / `ERC20InsufficientBalance` du SOC, tout le don est annulé.
 - Un transfert d'ERC-20 n'appelle pas le destinataire : contrairement à l'ancien envoi d'ETH, rien ne peut bloquer le don.
 - Pas de message joint, dons à une personne (pas à un post).
 - Gas mesuré : ~117 000 pour un premier don à quelqu'un qui n'a encore aucun SOC, ~83 000 ensuite, ~119 000 avec `donateWithPermit`.
 
-**Événement** : `Donation(from indexed, to indexed, amount, fee, timestamp)`. Le destinataire a reçu `amount − fee`.
+**Événements** : `Donation(from indexed, to indexed, amount, fee, timestamp)`, le destinataire a reçu `amount − fee` ; `DonationFeeChanged(oldFeeBps, newFeeBps)`.
 
-**Erreurs** : `NotRegistered(user)` (donateur ou destinataire), `EmptyDonation`, `CannotDonateToSelf`.
+**Erreurs** : `NotRegistered(user)` (donateur ou destinataire), `EmptyDonation`, `CannotDonateToSelf`, `DonationFeeTooHigh`.
 
 **Public par nature** : qui donne à qui, combien et quand est visible on-chain. Réserver du contenu aux donateurs ne peut se faire que dans le front, ou en chiffrant ce contenu : le texte des posts est lisible par tous dans les events.
 
@@ -269,6 +272,7 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 **Administration**
 - Page `/admin`, avec un lien « Admin » dans le header visible seulement pour l'owner de `Social` (`owner()`). Un autre compte qui ouvre la page voit « réservée au propriétaire du contrat ».
 - Liste des admins actuels : le contrat ne les énumère pas, donc les candidats sont l'owner (admin dès le déploiement, sans événement) et les adresses des événements `AdminPromoted` ; `isAdmin` dit lesquels le sont encore. Chaque ligne montre le pseudo, l'adresse raccourcie, « propriétaire » pour l'owner, et un bouton « Retirer » (`revokeAdmin`).
+- Bloc « Commission des dons » : le taux actuel (`donationFeeBps`) et, pour l'owner de `Donations`, un champ en % (point ou virgule, 2 décimales au plus, de 0 à 50) et « Enregistrer » (`setDonationFeeBps`). Le formulaire de don relit le taux après la transaction.
 - Formulaire « Ajouter un admin » : un pseudo (résolu avec `getAuthorByPseudo`, casse ignorée) ou une adresse `0x…`, puis `promoteAdmin`. Après chaque transaction, tout est rechargé, y compris les boutons « Masquer ».
 
 **Votes**
@@ -291,7 +295,7 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 
 **Dons**
 - Sur chaque profil, un bloc « Dons » affiche le nombre de dons reçus et le total **net** reçu en SOC (somme des `amount − fee`) : événements `Donation` filtrés sur `to` (indexé), rafraîchissement toutes les minutes.
-- Sur le profil de quelqu'un d'autre, si le compte connecté est inscrit : un champ montant en SOC (point ou virgule, 3 décimales maximum) et un bouton « Faire un don ». Sous le champ, l'aperçu « 5 % brûlés : @x reçoit N SOC », calculé comme le contrat. Le bouton n'est actif que sur le bon réseau, avec un montant valide et inférieur au solde SOC ; sinon un lien mène à la page Portefeuille.
+- Sur le profil de quelqu'un d'autre, si le compte connecté est inscrit : un champ montant en SOC (point ou virgule, 3 décimales maximum) et un bouton « Faire un don ». Sous le champ, l'aperçu « 5 % brûlés : @x reçoit N SOC », calculé comme le contrat avec le taux lu dans `donationFeeBps`. Le bouton n'est actif que sur le bon réseau, avec un montant valide et inférieur au solde SOC ; sinon un lien mène à la page Portefeuille.
 - Au-dessus du champ, ce que le compte connecté a déjà donné à cette personne (commission comprise), lu dans `donated(moi, destinataire)`.
 - Le don se fait en une signature (`permit` sur les SOC, spender `Donations`) puis une transaction (`donateWithPermit`). Après confirmation : message de remerciement, puis rechargement des soldes, du total reçu et de « déjà donné ».
 

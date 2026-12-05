@@ -23,6 +23,7 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   NotPostAuthorOrAdmin: "Seuls l'auteur du post et les admins peuvent le masquer.",
   AlreadyHidden: "Ce post est déjà masqué.",
   AlreadyAdmin: "Ce compte est déjà admin.",
+  DonationFeeTooHigh: "La commission des dons ne peut pas dépasser 50 %.",
   NotAdmin: "Ce compte n'est pas admin.",
   CannotVoteHiddenPost: "Ce post a été masqué, on ne peut plus voter dessus.",
   CannotReplyToReply: "On ne peut répondre qu'à un post, pas à une réponse.",

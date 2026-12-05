@@ -8,7 +8,8 @@ export type ReceivedDonations = {
 };
 
 // `to` est indexé dans Donation, donc le nœud filtre les logs. Le total est ce que le
-// destinataire a vraiment reçu : chaque montant moins sa commission de 5 %, brûlée au passage.
+// destinataire a vraiment reçu : chaque montant moins sa commission, brûlée au passage (le taux
+// de chaque don est dans son événement : il peut avoir changé depuis).
 export async function fetchReceivedDonations(
   publicClient: PublicClient,
   recipient: Address,

@@ -17,6 +17,7 @@ import { useSocBalances } from "@/hooks/useSocBalances";
 import { formatTokenAmount } from "@/lib/formatTokenAmount";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { hasTooManyDecimals, parseTokenAmount } from "@/lib/parseTokenAmount";
+import { formatBps } from "@/lib/bps";
 import { donationFee } from "@/lib/socPrice";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 
@@ -51,7 +52,8 @@ function DonateForm({ recipient, pseudo }: { recipient: Address; pseudo: string 
   const receipt = useRefreshBalancesAfter(hash, [["donations-received"], myDonations.queryKey]);
 
   const amount = parseTokenAmount(amountText, MAX_SOC_DECIMALS, 18);
-  const fee = amount !== null ? donationFee(amount) : null;
+  const feeBps = useReadContract({ ...donationsContract, functionName: "donationFeeBps" });
+  const fee = amount !== null && feeBps.data !== undefined ? donationFee(amount, feeBps.data) : null;
   const isRegistered = author.data?.[1] ?? false;
   const isOverBalance = amount !== null && soc !== undefined && amount > soc;
   const isBusy = step !== "idle" || receipt.isLoading;
@@ -60,6 +62,7 @@ function DonateForm({ recipient, pseudo }: { recipient: Address; pseudo: string 
     isReady &&
     chainId === donationsContract.chainId &&
     amount !== null &&
+    fee !== null &&
     !isOverBalance &&
     !isBusy;
 
@@ -130,9 +133,9 @@ function DonateForm({ recipient, pseudo }: { recipient: Address; pseudo: string 
           {buttonLabel}
         </button>
       </div>
-      {amount !== null && fee !== null ? (
+      {amount !== null && fee !== null && feeBps.data !== undefined ? (
         <p className="text-sm text-zinc-500">
-          5 % brûlés : @{pseudo} reçoit {formatTokenAmount(amount - fee, 18, MAX_SOC_DECIMALS)} SOC.
+          {formatBps(feeBps.data)} brûlés : @{pseudo} reçoit {formatTokenAmount(amount - fee, 18, MAX_SOC_DECIMALS)} SOC.
         </p>
       ) : null}
       {amountText.trim() !== "" && amount === null ? (
