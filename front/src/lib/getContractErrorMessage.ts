@@ -22,6 +22,8 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   CannotRepostHiddenPost: "Ce post a été masqué, il ne peut plus être retweeté.",
   NotPostAuthorOrAdmin: "Seuls l'auteur du post et les admins peuvent le masquer.",
   AlreadyHidden: "Ce post est déjà masqué.",
+  AlreadyAdmin: "Ce compte est déjà admin.",
+  NotAdmin: "Ce compte n'est pas admin.",
   CannotVoteHiddenPost: "Ce post a été masqué, on ne peut plus voter dessus.",
   CannotReplyToReply: "On ne peut répondre qu'à un post, pas à une réponse.",
   CannotReplyToHiddenPost: "Ce post a été masqué, on ne peut plus y répondre.",
@@ -38,7 +40,7 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   RedemptionTooSmall: "Montant trop petit pour être converti en USDC.",
   InsufficientSurplus: "Montant supérieur à l'excédent disponible.",
   ZeroAddress: "Adresse invalide.",
-  OwnableUnauthorizedAccount: "Réservé au propriétaire de la trésorerie.",
+  OwnableUnauthorizedAccount: "Réservé au propriétaire du contrat.",
   CannotBoostHiddenPost: "Ce post a été masqué, il ne peut plus être mis en avant.",
   ERC20InsufficientBalance: "Solde insuffisant.",
   ERC20InsufficientAllowance:

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminLink } from "@/components/AdminLink";
 import { ConnectButton } from "@/components/ConnectButton";
 import { MyProfileLink } from "@/components/MyProfileLink";
 import { SocBalanceLink } from "@/components/SocBalanceLink";
@@ -28,6 +29,7 @@ export function AppHeader() {
           </Link>
           <MyProfileLink />
           <SocBalanceLink />
+          <AdminLink />
         </div>
         <ConnectButton />
       </div>

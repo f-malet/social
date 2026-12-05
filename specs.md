@@ -265,6 +265,11 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 - Sur chaque post visible, un bouton « 🙈 Masquer » apparaît pour son auteur et pour les admins (`isAdmin` lu dans le contrat), seulement sur le bon réseau.
 - Le masquage est définitif : un premier clic demande confirmation (« C'est définitif »), le second envoie `hidePost`. Après confirmation de la transaction, toutes les données sont rechargées : le post disparaît partout, ses réponses aussi.
 
+**Administration**
+- Page `/admin`, avec un lien « Admin » dans le header visible seulement pour l'owner de `Social` (`owner()`). Un autre compte qui ouvre la page voit « réservée au propriétaire du contrat ».
+- Liste des admins actuels : le contrat ne les énumère pas, donc les candidats sont l'owner (admin dès le déploiement, sans événement) et les adresses des événements `AdminPromoted` ; `isAdmin` dit lesquels le sont encore. Chaque ligne montre le pseudo, l'adresse raccourcie, « propriétaire » pour l'owner, et un bouton « Retirer » (`revokeAdmin`).
+- Formulaire « Ajouter un admin » : un pseudo (résolu avec `getAuthorByPseudo`, casse ignorée) ou une adresse `0x…`, puis `promoteAdmin`. Après chaque transaction, tout est rechargé, y compris les boutons « Masquer ».
+
 **Votes**
 - Chaque post visible affiche deux boutons 👍 / 👎 avec leurs compteurs.
 - Les boutons ne sont actifs que si le wallet est connecté, sur le bon réseau, inscrit, et n'a pas encore voté sur ce post.
@@ -325,7 +330,6 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 
 ### Pas encore dans le front
 
-- Administration des rôles (promouvoir ou révoquer un admin).
 - Pagination du fil au-delà de 10 entrées, d'une page de hashtag au-delà de 10 posts et des réponses au-delà de 50.
 - Fil : sauter les réponses demande de lire `getPost` des derniers ids par paquets ; si les réponses deviennent très majoritaires, un index on-chain des posts autonomes serait plus efficace.
 - Tendances : un appel par hashtag ; avec beaucoup de hashtags, il faudra regrouper les lectures (Multicall3, absent de la chaîne Hardhat locale) ou les mettre en cache.
