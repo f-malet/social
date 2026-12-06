@@ -1,3 +1,4 @@
+import { CircleCheck } from "lucide-react";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 
 type LoadMoreButtonProps = {
@@ -17,7 +18,12 @@ export function LoadMoreButton({
   fetchNextPage,
 }: LoadMoreButtonProps) {
   if (!hasNextPage) {
-    return <p className="py-2 text-center text-sm text-muted">Tu as tout vu.</p>;
+    return (
+      <p className="list-end">
+        <CircleCheck className="size-4 text-accent" aria-hidden />
+        Tu as tout vu
+      </p>
+    );
   }
 
   return (
