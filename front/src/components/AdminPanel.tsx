@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import { isAddress, zeroAddress } from "viem";
 import type { Address } from "viem";
 import { useAccount, usePublicClient, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
+import { BoostSettingsForm } from "@/components/BoostSettingsForm";
 import { DonationFeeForm } from "@/components/DonationFeeForm";
 import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { socialContract } from "@/config/socialContract";
@@ -191,6 +192,9 @@ export function AdminPanel() {
       </div>
       <div className={PANEL_CLASSES}>
         <DonationFeeForm />
+      </div>
+      <div className={PANEL_CLASSES}>
+        <BoostSettingsForm />
       </div>
     </section>
   );

@@ -13,9 +13,6 @@ export function socToUsdc(soc: bigint): bigint {
   return (soc * SOC_PRICE) / ONE_SOC;
 }
 
-// Comme Boosts.BOOST_PRICE : 100 SOC pour mettre un tweet en avant pendant 24 heures.
-export const BOOST_PRICE = 100n * ONE_SOC;
-
 // Commission d'un don, avec le taux lu dans Donations (donationFeeBps, en points de base).
 // Arrondi vers le haut, comme le contrat (Math.Rounding.Ceil).
 export function donationFee(amount: bigint, feeBps: bigint): bigint {

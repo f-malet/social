@@ -44,6 +44,8 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   ZeroAddress: "Adresse invalide.",
   OwnableUnauthorizedAccount: "Réservé au propriétaire du contrat.",
   CannotBoostHiddenPost: "Ce post a été masqué, il ne peut plus être mis en avant.",
+  BoostPriceOutOfRange: "Le prix doit être compris entre 100 et 5 000 SOC.",
+  BoostDurationOutOfRange: "La durée doit être comprise entre 12 heures et 7 jours.",
   ERC20InsufficientBalance: "Solde insuffisant.",
   ERC20InsufficientAllowance:
     "Autorisation refusée par le contrat USDC (signature invalide ou expirée).",

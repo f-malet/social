@@ -8,11 +8,13 @@ import { useAccount, useReadContract, useWriteContract } from "wagmi";
 import { boostsContract } from "@/config/boostsContract";
 import { socialContract } from "@/config/socialContract";
 import { socialTokenContract } from "@/config/socialTokenContract";
+import { useBoostSettings } from "@/hooks/useBoostSettings";
 import { useRefreshBalancesAfter } from "@/hooks/useRefreshBalancesAfter";
 import { useSignPermit } from "@/hooks/useSignPermit";
 import { useSocBalances } from "@/hooks/useSocBalances";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
-import { BOOST_PRICE } from "@/lib/socPrice";
+import { formatDuration } from "@/lib/formatDuration";
+import { formatTokenAmount } from "@/lib/formatTokenAmount";
 import type { FeedPost } from "@/types/FeedPost";
 
 const BUTTON_CLASSES =
@@ -21,7 +23,8 @@ const BUTTON_CLASSES =
 type Step = "idle" | "signing" | "sending";
 
 // Tout utilisateur inscrit peut mettre en avant n'importe quel tweet visible, y compris le sien.
-// Les 100 SOC sont brûlés ; un tweet déjà en avant est prolongé de 24 heures.
+// Le prix et la durée sont lus dans Boosts (réglables par l'owner). Les SOC sont brûlés ;
+// un tweet déjà en avant est prolongé d'une durée de plus.
 export function BoostButton({ post }: { post: FeedPost }) {
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<Error | null>(null);
@@ -33,6 +36,7 @@ export function BoostButton({ post }: { post: FeedPost }) {
     query: { enabled: address !== undefined },
   });
   const { soc } = useSocBalances();
+  const { price, duration } = useBoostSettings();
   const { signPermit, isReady } = useSignPermit(socialTokenContract);
   const { mutateAsync: writeContract, data: hash } = useWriteContract();
   const receipt = useRefreshBalancesAfter(hash);
@@ -47,7 +51,7 @@ export function BoostButton({ post }: { post: FeedPost }) {
   }, [receipt.isSuccess, queryClient]);
 
   const isRegistered = author.data?.[1] ?? false;
-  const hasEnoughSoc = soc !== undefined && soc >= BOOST_PRICE;
+  const hasEnoughSoc = soc !== undefined && price !== undefined && soc >= price;
   const isBusy = step !== "idle" || receipt.isLoading;
   const canBoost =
     isRegistered &&
@@ -57,13 +61,13 @@ export function BoostButton({ post }: { post: FeedPost }) {
     !isBusy;
 
   async function boost() {
-    if (!canBoost) {
+    if (!canBoost || price === undefined) {
       return;
     }
     setError(null);
     try {
       setStep("signing");
-      const { deadline, v, r, s } = await signPermit(boostsContract.address, BOOST_PRICE);
+      const { deadline, v, r, s } = await signPermit(boostsContract.address, price);
 
       setStep("sending");
       await writeContract({
@@ -86,8 +90,10 @@ export function BoostButton({ post }: { post: FeedPost }) {
         : receipt.isLoading
           ? "Confirmation…"
           : receipt.isSuccess
-            ? "Mis en avant pour 24 h."
+            ? "Mis en avant."
             : null;
+  const priceText = price === undefined ? "…" : `${formatTokenAmount(price, 18, 0)} SOC`;
+  const durationText = duration === undefined ? "…" : formatDuration(duration);
 
   return (
     <div className="flex flex-col gap-2">
@@ -98,8 +104,8 @@ export function BoostButton({ post }: { post: FeedPost }) {
           onClick={boost}
           title={
             isRegistered && !hasEnoughSoc
-              ? "Il te faut 100 SOC"
-              : "Mettre en avant 24 h pour 100 SOC (prolonge si déjà en avant)"
+              ? `Il te faut ${priceText}`
+              : `Mettre en avant ${durationText} pour ${priceText} (prolonge si déjà en avant)`
           }
           className={BUTTON_CLASSES}
         >
