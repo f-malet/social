@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import type { ReactNode } from "react";
 import { isAddressEqual, zeroAddress } from "viem";
 import type { Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
@@ -10,6 +12,7 @@ import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { socialContract } from "@/config/socialContract";
 import { useAuthorPosts } from "@/hooks/useAuthorPosts";
+import { useMentionPosts } from "@/hooks/useMentionPosts";
 import { PSEUDO_PATTERN } from "@/lib/pseudoRules";
 import { shortAddress } from "@/lib/shortAddress";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
@@ -17,8 +20,10 @@ import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 const PANEL_CLASSES =
   "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
 
-function AuthorPosts({ author, pseudo }: { author: Address; pseudo: string }) {
-  const posts = useAuthorPosts(author, pseudo);
+type FeedQuery = ReturnType<typeof useAuthorPosts> | ReturnType<typeof useMentionPosts>;
+
+// Le rendu commun aux onglets Posts et Mentions : chargement, erreur, liste et « Voir plus ».
+function PostList({ posts, emptyText }: { posts: FeedQuery; emptyText: string }) {
 
   if (posts.isPending) {
     return <p className="text-zinc-500">Chargement des posts…</p>;
@@ -31,7 +36,7 @@ function AuthorPosts({ author, pseudo }: { author: Address; pseudo: string }) {
   const items = dedupeFeedItems(posts.data.pages.flatMap((page) => page.items));
 
   if (items.length === 0 && !posts.hasNextPage) {
-    return <p className="text-zinc-500">Aucun post pour l&apos;instant.</p>;
+    return <p className="text-zinc-500">{emptyText}</p>;
   }
 
   return (
@@ -55,6 +60,44 @@ function AuthorPosts({ author, pseudo }: { author: Address; pseudo: string }) {
   );
 }
 
+function AuthorPosts({ author, pseudo }: { author: Address; pseudo: string }) {
+  const posts = useAuthorPosts(author, pseudo);
+  return <PostList posts={posts} emptyText="Aucun post pour l'instant." />;
+}
+
+function MentionPosts({ user, pseudo }: { user: Address; pseudo: string }) {
+  const posts = useMentionPosts(user);
+  return <PostList posts={posts} emptyText={`Personne n'a encore mentionné @${pseudo}.`} />;
+}
+
+type Tab = "posts" | "mentions";
+
+function TabButton({
+  isActive,
+  onClick,
+  children,
+}: {
+  isActive: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={isActive}
+      onClick={onClick}
+      className={`rounded-lg px-3 py-1 text-sm font-medium ${
+        isActive
+          ? "bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950"
+          : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 function NotFound() {
   return (
     <p className={PANEL_CLASSES}>
@@ -69,6 +112,7 @@ function NotFound() {
 // Le contrat compare le pseudo de l'URL sans tenir compte de la casse.
 export function ProfilePanel({ pseudo }: { pseudo: string }) {
   const { address } = useAccount();
+  const [tab, setTab] = useState<Tab>("posts");
   const isValidPseudo = PSEUDO_PATTERN.test(pseudo);
   const owner = useReadContract({
     ...socialContract,
@@ -138,10 +182,19 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
       </section>
       <DonationPanel recipient={ownerAddress} pseudo={currentPseudo} isMe={isMe} />
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">
-          Posts et retweets
-        </h2>
-        <AuthorPosts author={ownerAddress} pseudo={currentPseudo} />
+        <div role="tablist" className="flex gap-2">
+          <TabButton isActive={tab === "posts"} onClick={() => setTab("posts")}>
+            Posts et retweets
+          </TabButton>
+          <TabButton isActive={tab === "mentions"} onClick={() => setTab("mentions")}>
+            Mentions
+          </TabButton>
+        </div>
+        {tab === "posts" ? (
+          <AuthorPosts author={ownerAddress} pseudo={currentPseudo} />
+        ) : (
+          <MentionPosts user={ownerAddress} pseudo={currentPseudo} />
+        )}
       </section>
     </div>
   );
