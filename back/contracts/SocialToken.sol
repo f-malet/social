@@ -26,7 +26,6 @@ contract SocialToken is ERC20, ERC20Burnable, ERC20Permit, Ownable {
   using SafeERC20 for IERC20;
 
   // Prix de 1 SOC en unités d'USDC (6 décimales) : 1 SOC = 0,001 USDC.
-  // 10**18 en est un multiple, donc l'achat n'arrondit jamais. Public pour que le front puisse le lire.
   uint public constant SOC_PRICE = 1_000;
 
   IERC20 public immutable usdc;
@@ -64,7 +63,6 @@ contract SocialToken is ERC20, ERC20Burnable, ERC20Permit, Ownable {
     usdc.safeTransfer(msg.sender, usdcAmount);
   }
 
-  // L'owner choisit le destinataire à chaque retrait ; la réserve n'est jamais accessible.
   function withdrawSurplus(address to, uint amount) external onlyOwner {
     if (to == address(0)) {
       revert ZeroAddress();

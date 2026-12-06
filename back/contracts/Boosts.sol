@@ -10,7 +10,6 @@ error CannotBoostHiddenPost(uint id);
 
 event PostBoosted(uint indexed postId, address indexed by, uint until);
 
-// Ce que Boosts lit dans Social.
 interface ISocial {
   function authors(address user) external view returns (string memory pseudo, bool exists, uint nbPosts);
   function getPostsCount() external view returns (uint);
@@ -43,13 +42,11 @@ contract Boosts {
     social = ISocial(socialAddress);
   }
 
-  // Nécessite un approve(Boosts, BOOST_PRICE) préalable sur SocialToken.
   function boost(uint postId) external {
     _boost(postId);
   }
 
-  // Une seule transaction au lieu de approve + boost. Même try/catch que SocialToken.buyWithPermit :
-  // si quelqu'un a déjà utilisé la signature (front-running), l'autorisation est en place et le boost continue.
+  // Même try/catch que SocialToken.buyWithPermit.
   function boostWithPermit(uint postId, uint deadline, uint8 v, bytes32 r, bytes32 s) external {
     try token.permit(msg.sender, address(this), BOOST_PRICE, deadline, v, r, s) {} catch {}
     _boost(postId);
@@ -92,13 +89,11 @@ contract Boosts {
       revert CannotBoostHiddenPost(postId);
     }
 
-    // Un tweet encore en avant est prolongé à partir de sa fin actuelle, sinon à partir de maintenant.
     uint until = Math.max(block.timestamp, boostedUntil[postId]) + BOOST_DURATION;
     boostedUntil[postId] = until;
     boosts.push(Boost(SafeCast.toUint64(postId), SafeCast.toUint64(until)));
     emit PostBoosted(postId, msg.sender, until);
 
-    // Annule toute la mise en avant si Boosts n'a pas le droit de brûler, ou si l'appelant manque de SOC.
     token.burnFrom(msg.sender, BOOST_PRICE);
   }
 }

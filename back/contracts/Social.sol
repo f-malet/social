@@ -56,8 +56,7 @@ struct Post {
   uint parentId;
 }
 
-// Une utilisation d'un hashtag : l'id du post et sa date, rangés ensemble dans un seul slot.
-// La date sert aux tendances (hashtags les plus utilisés sur une période).
+// Id et date d'un post dans un seul slot ; la date sert aux tendances.
 struct TaggedPost {
   uint64 id;
   uint64 timestamp;
@@ -80,7 +79,6 @@ contract Social is Ownable {
   mapping(string => TaggedPost[]) hashtagPosts;
   // Tous les hashtags déjà utilisés, dans l'ordre de création : un mapping ne liste pas ses clés.
   string[] hashtags;
-  // Post autonome => ses réponses, de la plus ancienne à la plus récente.
   mapping(uint => uint[]) replies;
 
   modifier onlyRegistered() {
@@ -131,8 +129,6 @@ contract Social is Ownable {
     _createPost(content, false, 0);
   }
 
-  // On ne répond qu'à un post autonome et visible. Le front envoie l'id du parent quand on
-  // clique sur « Répondre » depuis une réponse.
   function replyToPost(uint parentId, string calldata content) external onlyRegistered postExists(parentId) {
     Post storage parent = posts[parentId];
     if (parent.isReply) {
@@ -226,7 +222,6 @@ contract Social is Ownable {
     return posts[id];
   }
 
-  // Masqué lui-même, ou réponse dont le parent est masqué. Lu par Boosts.
   function isPostHidden(uint id) external view postExists(id) returns (bool) {
     return _isHidden(id);
   }
@@ -244,12 +239,10 @@ contract Social is Ownable {
     }
   }
 
-  // Insensible à la casse, comme l'unicité des pseudos ; renvoie address(0) pour un pseudo libre.
   function getHashtagsCount() external view returns (uint) {
     return hashtags.length;
   }
 
-  // Les hashtags dans l'ordre de création, par pages.
   function getHashtags(uint offset, uint limit) external view returns (string[] memory page) {
     uint size = _pageSize(hashtags.length, offset, limit);
     page = new string[](size);
@@ -262,7 +255,7 @@ contract Social is Ownable {
     return hashtagPosts[name].length;
   }
 
-  // Les ids des posts d'un hashtag, du plus récent au plus ancien, par pages.
+  // Du plus récent au plus ancien, à l'inverse du stockage.
   function getHashtagPosts(string calldata name, uint offset, uint limit) external view returns (uint[] memory ids) {
     TaggedPost[] storage tagged = hashtagPosts[name];
     uint size = _pageSize(tagged.length, offset, limit);
@@ -281,6 +274,7 @@ contract Social is Ownable {
     }
   }
 
+  // Insensible à la casse ; renvoie address(0) pour un pseudo libre.
   function getAuthorByPseudo(string calldata pseudo) external view returns (address) {
     return pseudoOwners[_pseudoHash(pseudo)];
   }
@@ -295,7 +289,7 @@ contract Social is Ownable {
     hasVoted[id][msg.sender] = true;
   }
 
-  // Un post masqué ne reçoit plus de votes ni de retweets ; une réponse suit aussi son parent.
+  // Une réponse est aussi masquée quand son parent l'est.
   function _isHidden(uint id) private view returns (bool) {
     Post storage post = posts[id];
     return post.hidden || (post.isReply && posts[post.parentId].hidden);
