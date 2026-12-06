@@ -48,4 +48,17 @@ body {
   .link {
     @apply font-medium text-accent hover:underline;
   }
+
+  /* Navigation : lien du menu latéral, lien de la barre du bas (mobile), logo. */
+  .nav-link {
+    @apply flex items-center justify-center gap-4 rounded-full px-3 py-2.5 text-lg font-medium text-fg transition-colors hover:bg-surface-hover aria-[current=page]:font-semibold aria-[current=page]:text-accent xl:justify-start;
+  }
+
+  .tab-link {
+    @apply flex rounded-full p-2 text-muted aria-[current=page]:text-accent;
+  }
+
+  .logo {
+    @apply flex items-center justify-center gap-2 px-3 text-2xl font-bold tracking-tight text-accent xl:justify-start;
+  }
 }
