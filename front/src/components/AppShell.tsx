@@ -48,9 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <aside className="sticky top-0 hidden h-screen w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l border-line px-4 py-6 xl:flex">
         {/* En haut à droite, là où les applications web3 placent la connexion au wallet. */}
-        <div className="flex justify-end">
-          <ConnectButton />
-        </div>
+        <ConnectButton wide />
         <Suspense>
           <TrendsCard />
         </Suspense>

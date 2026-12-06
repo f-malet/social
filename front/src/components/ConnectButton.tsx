@@ -10,7 +10,8 @@ import { shortAddress } from "@/lib/shortAddress";
 
 // Notre propre bouton à la place de celui de Reown, pour suivre le thème. Seule la fenêtre de
 // connexion reste celle de Reown (open), colorée par themeVariables dans Web3Provider.
-export function ConnectButton() {
+// wide : occupe toute la largeur de son conteneur (colonne de droite sur grand écran).
+export function ConnectButton({ wide = false }: { wide?: boolean }) {
   const { open } = useAppKit();
   const { address, isConnected } = useAccount();
   const author = useReadContract({
@@ -22,7 +23,11 @@ export function ConnectButton() {
 
   if (!isConnected || address === undefined) {
     return (
-      <button type="button" onClick={() => open()} className="btn-primary flex items-center gap-2">
+      <button
+        type="button"
+        onClick={() => open()}
+        className={`btn-primary flex items-center justify-center gap-2 ${wide ? "w-full" : ""}`}
+      >
         <Wallet className="size-4" aria-hidden />
         Connecter le wallet
       </button>
@@ -36,7 +41,7 @@ export function ConnectButton() {
       type="button"
       onClick={() => open({ view: "Account" })}
       title="Mon compte"
-      className="wallet-chip"
+      className={`wallet-chip ${wide ? "w-full" : ""}`}
     >
       <Avatar address={address} pseudo={exists ? pseudo : "?"} size="sm" />
       <span className="flex min-w-0 flex-col items-start leading-tight">
