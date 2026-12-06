@@ -12,7 +12,7 @@ Cinq contrats :
 - `DM` : messagerie privée chiffrée de bout en bout ;
 - `Donations` : dons en SOC d'un auteur à un autre, une commission (5 % au départ, réglable par l'owner jusqu'à 50 %) brûlée au profit de la trésorerie ;
 - `SocialToken` : le token SOC, acheté et revendu en USDC à prix fixe (1 SOC = 0,001 USDC) ;
-- `Boosts` : met un tweet en avant pendant 24 h contre 100 SOC brûlés.
+- `Boosts` : met un tweet en avant contre des SOC brûlés (24 h pour 100 SOC au déploiement ; l'owner règle le prix entre 100 et 5 000 SOC et la durée entre 12 h et 7 jours).
 
 `DM`, `Donations` et `Boosts` lisent `Social` pour vérifier que l'utilisateur est inscrit, et se déploient donc après lui. `SocialToken` a besoin de l'adresse d'un contrat USDC : un faux USDC (`MockUSDC`) en local, l'USDC de Circle sur Base Sepolia et Base.
 
@@ -23,7 +23,8 @@ Cinq contrats :
   - **acheter** des SOC en USDC en une seule transaction : une signature *permit* (EIP-2612, sans gas) autorise SocialToken à prendre les USDC, puis `buyWithPermit`. Le domaine de signature (nom, version) est lu sur le contrat USDC, car MockUSDC et l'USDC de Circle ne l'exposent pas de la même façon ;
   - **revendre** des SOC contre des USDC (`redeem`), une seule transaction, sans autorisation puisque le contrat brûle les SOC de l'appelant. Le champ est limité à 3 décimales (0,001 SOC = la plus petite unité d'USDC), pour que rien ne soit perdu à l'arrondi ;
   - en local, un bouton « Obtenir 100 USDC de test » (`MockUSDC.mint`) ; ailleurs, un lien vers le faucet de Circle.
-- **🚀 sous chaque tweet visible** : met le tweet en avant 24 h pour 100 SOC brûlés (signature *permit* sur les SOC, puis `boostWithPermit`). Un tweet déjà en avant est prolongé de 24 h.
+- **🚀 sous chaque tweet visible** : met le tweet en avant contre des SOC brûlés (signature *permit* sur les SOC, puis `boostWithPermit`). Un tweet déjà en avant est prolongé d'autant. Le prix et la durée sont lus dans le contrat.
+- **Page `/admin`** (owner) : bloc « Mises en avant » pour changer le prix et la durée. Les mises en avant en cours ne changent pas.
 - **Bloc « Dons » des profils** : sur le profil de quelqu'un d'autre, donner des SOC (signature *permit* puis `donateWithPermit`). Un aperçu indique ce que la personne reçoit après la commission brûlée ; le bloc liste les dons reçus (en vert, +net) et envoyés (en rouge, −brut), avec un filtre Tous / Reçus / Envoyés.
 - **Section « Mis en avant »** en haut de l'accueil : `getActiveBoosts(3)`, le plus récent d'abord, sans les tweets masqués depuis. Rafraîchie toutes les minutes, une mise en avant expirée disparaît d'elle-même.
 - **Carte « Trésorerie »** sur `/wallet`, visible seulement par l'owner de SocialToken : USDC détenus, réserve (due aux détenteurs de SOC, jamais retirable), excédent (revenu des SOC brûlés), et retrait de l'excédent vers une adresse choisie à chaque fois (`withdrawSurplus`). Masquer la carte n'est que du confort : le contrat refuse tout autre compte (`onlyOwner`).

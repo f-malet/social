@@ -18,7 +18,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
 - Cinq contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)), `contracts/Donations.sol` (dons en SOC, voir [Contrat `Donations`](#contrat-donations-dons-en-soc)), `contracts/SocialToken.sol` et `contracts/Boosts.sol` (voir [Token SOC et trésorerie](#token-soc-et-trésorerie)). `contracts/mocks/MockUSDC.sol` sert seulement aux tests et à la chaîne locale.
-- Tests d'intégration TypeScript dans `test/` (242 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
+- Tests d'intégration TypeScript dans `test/` (258 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
 - Déploiement Ignition : un module par brique (`Social.ts`, `DM.ts`, `Token.ts` pour SocialToken et Boosts, `Donations.ts` qui réutilise `Token.ts`), et un module global par environnement : `Local.ts` (tout, MockUSDC compris, dans l'ordre Social, DM, MockUSDC, SocialToken, Boosts, Donations, pour des adresses fixes sur un nœud neuf ; utilisé par `npm run chain`) et `Deploy.ts` (Base Sepolia, Base ; adresse de l'USDC en paramètre). Détails dans le [README](README.md#comment-le-déploiement-est-organisé).
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
@@ -360,7 +360,7 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 
 ## Token SOC et trésorerie
 
-> Implémenté et testé en local les 2026-11-29 et 2026-12-01 : `SocialToken`, `Boosts`, les dons en SOC (`Donations`), la page Portefeuille, le 🚀, la section « Mis en avant », le bloc « Dons » et la trésorerie de l'owner (voir le [README](README.md#le-token-soc-dans-le-front)). Reste à faire : le déploiement sur Base Sepolia. Les valeurs marquées *provisoire* sont à confirmer avant le déploiement.
+> Implémenté et testé en local les 2026-11-29 et 2026-12-01 : `SocialToken`, `Boosts`, les dons en SOC (`Donations`), la page Portefeuille, le 🚀, la section « Mis en avant », le bloc « Dons » et la trésorerie de l'owner (voir le [README](README.md#le-token-soc-dans-le-front)). Reste à faire : le déploiement sur Base Sepolia.
 
 ### Objectif
 
@@ -430,42 +430,52 @@ Un seul contrat est à la fois le token et sa réserve. ERC-20 OpenZeppelin v5 :
 
 ### Contrat `Boosts` (mise en avant d'un tweet)
 
-On brûle des SOC pour afficher un tweet en haut du fil pendant 24 h.
+On brûle des SOC pour afficher un tweet en haut du fil pendant une durée donnée. Le prix et la durée sont réglables par l'owner (`Ownable`, le déployeur), dans des bornes fixes.
 
 | Constante | Valeur |
 |---|---|
-| `BOOST_PRICE` | 100 SOC, soit 0,10 USDC |
-| `BOOST_DURATION` | 24 h (*provisoire*) |
+| `MIN_BOOST_PRICE` / `MAX_BOOST_PRICE` | 100 SOC / 5 000 SOC |
+| `MIN_BOOST_DURATION` / `MAX_BOOST_DURATION` | 12 h / 7 jours |
 | `MAX_SCAN` | 100 : entrées examinées au plus par `getActiveBoosts` |
 
 | Élément | Contenu |
 |---|---|
 | `token`, `social` | Adresses de `SocialToken` et `Social` (`immutable`) |
+| `boostPrice` | Prix d'une mise en avant, 100 SOC (0,10 USDC) au déploiement |
+| `boostDuration` | Durée d'une mise en avant, 24 h au déploiement |
 | `boostedUntil` | `postId → timestamp` (public) : fin de la mise en avant |
 | `boosts` | Tableau de `Boost { uint64 postId; uint64 until }` (un seul slot par entrée) : une entrée par mise en avant, jamais supprimée |
 
 | Fonction | Accès | Description |
 |---|---|---|
-| `boost(postId)` | Inscrit sur Social | Brûle `BOOST_PRICE` SOC de l'appelant (`burnFrom`, après `approve`) et prolonge la mise en avant |
+| `boost(postId)` | Inscrit sur Social | Brûle `boostPrice` SOC de l'appelant (`burnFrom`, après `approve`) et prolonge la mise en avant |
 | `boostWithPermit(postId, deadline, v, r, s)` | Inscrit sur Social | Même chose avec une signature `permit` du SOC : une seule transaction (`permit` dans un `try/catch`, contre le front-running) |
 | `getActiveBoosts(max)` | Lecture | Les mises en avant encore actives, de la plus récente à la plus ancienne, `max` au plus |
+| `setBoostPrice(price)` | Owner | Change le prix, entre 100 et 5 000 SOC |
+| `setBoostDuration(duration)` | Owner | Change la durée, entre 12 h et 7 jours |
 
 **Règles**
 - Le tweet doit exister et ne pas être masqué. On peut mettre en avant le tweet de quelqu'un d'autre, ou le sien.
 - **100 % des SOC sont brûlés, rien ne va à l'auteur du tweet.** L'USDC qui les garantissait devient de l'excédent : c'est le revenu de la trésorerie.
-- `boostedUntil = max(maintenant, boostedUntil) + BOOST_DURATION` : remettre en avant un tweet déjà en avant prolonge sa durée.
-- Ordre checks-effects-interactions : `boostedUntil`, la nouvelle entrée de `boosts` et l'event sont écrits avant `burnFrom`. Sans autorisation ou sans 100 SOC, `burnFrom` revert et tout est annulé.
+- `boostedUntil = max(maintenant, boostedUntil) + boostDuration` : remettre en avant un tweet déjà en avant prolonge sa durée.
+- Ordre checks-effects-interactions : `boostedUntil`, la nouvelle entrée de `boosts` et l'event sont écrits avant `burnFrom`. Sans autorisation ou sans assez de SOC, `burnFrom` revert et tout est annulé.
+
+**Réglages de l'owner**
+- Les bornes protègent d'une erreur de saisie : un prix sous 100 SOC rendrait le spam de mises en avant trop bon marché, une durée sous 12 h n'aurait pas d'intérêt.
+- Pas d'effet rétroactif : la fin d'une mise en avant est calculée et enregistrée au moment du boost. Changer la durée ne touche pas les mises en avant en cours.
+- L'utilisateur ne paie jamais plus que prévu : le `permit` qu'il signe porte sur le prix affiché. Si l'owner change le prix entre la signature et la transaction, la signature ne correspond plus, `burnFrom` échoue faute d'autorisation et rien n'est prélevé ; il suffit de recommencer. Avec `boost`, c'est le montant de son `approve` qui fixe la limite.
+- Piste écartée pour l'instant : des mises en avant aux enchères (plus on brûle, plus on passe devant).
 
 **Lecture des mises en avant actives**
 - Un `mapping` ne se parcourt pas : le tableau `boosts` permet à `getActiveBoosts` de lister les tweets en avant, sans que le front ait à lire les events.
 - Parcours depuis la fin du tableau (les plus récentes). Une entrée est gardée si elle n'a pas expiré (`until > block.timestamp`) et si c'est la dernière de son tweet (`until == boostedUntil[postId]`) : un tweet prolongé n'apparaît qu'une fois.
 - La boucle s'arrête à `max` résultats ou après `MAX_SCAN` entrées : son coût ne grandit pas avec l'historique. Si plus de 100 mises en avant ont eu lieu depuis, une mise en avant plus ancienne mais encore active n'est plus vue ; sans importance pour afficher les 3 premières.
 - Un tweet masqué après sa mise en avant reste listé : le front, qui lit chaque tweet dans `Social`, l'écarte.
-- Gas mesuré : `boost` ~101 000 (~135 000 pour la première entrée du tableau), `boostWithPermit` ~160 000.
+- Gas mesuré (prix et durée lus en storage) : `boost` ~113 000 pour un tweet pas encore en avant, ~96 000 pour une prolongation (~135 000 pour la toute première entrée du tableau), `boostWithPermit` ~60 000 de plus pour le `permit`.
 
-**Événement** : `PostBoosted(postId indexed, by indexed, until)`.
+**Événements** : `PostBoosted(postId indexed, by indexed, until)`, `BoostPriceChanged(oldPrice, newPrice)`, `BoostDurationChanged(oldDuration, newDuration)`.
 
-**Erreurs** : `NotRegistered(user)`, `PostNotFound(id)`, `CannotBoostHiddenPost(id)`. Autorisation ou solde insuffisants : erreurs `ERC20InsufficientAllowance` / `ERC20InsufficientBalance` du SOC.
+**Erreurs** : `NotRegistered(user)`, `PostNotFound(id)`, `CannotBoostHiddenPost(id)`, `BoostPriceOutOfRange(price, min, max)`, `BoostDurationOutOfRange(duration, min, max)`, `OwnableUnauthorizedAccount(account)`. Autorisation ou solde insuffisants : erreurs `ERC20InsufficientAllowance` / `ERC20InsufficientBalance` du SOC.
 
 ### Dons en SOC
 
@@ -484,7 +494,8 @@ Les adresses de l'USDC (le mock en local, celui de Circle ailleurs), de `SocialT
 
 - **Header** : solde en SOC.
 - **Page portefeuille** : soldes USDC et SOC, achat (montant en USDC, équivalent en SOC affiché, via `permit`) et rachat (montant en SOC, équivalent en USDC affiché).
-- **Fil** : les tweets renvoyés par `getActiveBoosts(3)` (contenu lu dans `Social`, tweets masqués écartés) s'affichent en tête avec un badge « Mis en avant ». Sur chaque tweet, un bouton 🚀 « Mettre en avant (100 SOC) » via `permit` : une signature, puis une transaction.
+- **Fil** : les tweets renvoyés par `getActiveBoosts(3)` (contenu lu dans `Social`, tweets masqués écartés) s'affichent en tête avec un badge « Mis en avant ». Sur chaque tweet, un bouton 🚀 via `permit` : une signature, puis une transaction. Le prix et la durée affichés sont lus dans `Boosts` (`useBoostSettings`).
+- **Administration** (`/admin`, owner seulement) : bloc « Mises en avant » qui affiche le prix et la durée, avec un champ et un bouton pour chacun (prix en SOC entiers, durée en heures entières), bornes vérifiées avant l'envoi.
 - **Trésorerie** (owner seulement) : réserve, excédent et formulaire de retrait.
 
 ### Limites connues
@@ -512,6 +523,8 @@ Le contrat vend les SOC, enregistre les votes et répartit l'ETH. Le temps est d
 | Élément | Contenu |
 |---|---|
 | `token`, `social` | Adresses de `SocialToken` et `Social` (`immutable`) |
+| `boostPrice` | Prix d'une mise en avant, 100 SOC (0,10 USDC) au déploiement |
+| `boostDuration` | Durée d'une mise en avant, 24 h au déploiement |
 | `start` | Timestamp du déploiement : le tour `n` va de `start + n × 7 j` à `start + (n + 1) × 7 j` |
 | `pools` | `round → ETH` (public) : cagnotte du tour |
 | `votes` | `round → postId → SOC reçus` (public) |
