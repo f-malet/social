@@ -18,21 +18,20 @@ function Logo({ withName }: { withName: "always" | "wide" }) {
 // Cadre commun à toutes les pages :
 // - mobile (< 768 px) : barre du haut (logo, wallet), une colonne, barre de navigation en bas ;
 // - tablette (768 à 1279 px) : menu d'icônes à gauche, barre du haut, une colonne ;
-// - grand écran (≥ 1280 px) : menu avec libellés et wallet à gauche, contenu, tendances à droite.
+// - grand écran (≥ 1280 px) : menu avec libellés et wallet dessous à gauche, contenu, tendances à droite.
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex w-full max-w-310 flex-1">
-      <aside className="sticky top-0 hidden h-screen shrink-0 flex-col justify-between border-r border-line px-3 py-4 md:flex xl:w-64">
-        <div className="flex flex-col gap-6">
-          <Logo withName="wide" />
-          <nav aria-label="Navigation principale">
-            {/* usePathname est une donnée d'exécution : elle doit être lue sous une frontière Suspense. */}
-            <Suspense>
-              <SideNavLinks />
-            </Suspense>
-          </nav>
-        </div>
-        <div className="hidden xl:block">
+      <aside className="sticky top-0 hidden h-screen shrink-0 flex-col gap-6 border-r border-line px-3 py-4 md:flex xl:w-64">
+        <Logo withName="wide" />
+        <nav aria-label="Navigation principale">
+          {/* usePathname est une donnée d'exécution : elle doit être lue sous une frontière Suspense. */}
+          <Suspense>
+            <SideNavLinks />
+          </Suspense>
+        </nav>
+        {/* Juste sous le menu plutôt qu'en bas de l'écran, pour rester à portée de vue. */}
+        <div className="hidden px-3 xl:block">
           <ConnectButton />
         </div>
       </aside>
