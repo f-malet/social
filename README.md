@@ -273,6 +273,15 @@ npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --p
 - Autre thème : copier le bloc `:root` de `theme.css` sous `:root[data-theme="nom"]`, changer les valeurs, puis ajouter `data-theme="nom"` sur `<html>` dans `front/src/app/layout.tsx`. Un exemple, `ocean`, est déjà dans le fichier.
 - Le favicon (`front/src/app/icon.svg`) est une image : ses deux couleurs sont à reporter à la main si l'accent change.
 
+## Photos de profil
+
+- Sur son propre profil, « Ajouter une photo » : le navigateur recadre et réduit l'image (256 × 256), le wallet signe un message, la route serveur `front/src/app/api/avatar/route.ts` dépose l'image sur IPFS via Pinata et renvoie son CID, puis une transaction l'enregistre dans Social (`setAvatar`).
+- La clé Pinata reste sur le serveur : elle n'est jamais envoyée au navigateur. La route n'accepte que les comptes inscrits, avec une signature de moins de 5 minutes.
+- À configurer dans `front/.env.local` (et dans Vercel) :
+  - `PINATA_JWT` : clé d'API créée sur app.pinata.cloud (API Keys), avec le droit d'écrire des fichiers. Secrète, **sans** préfixe `NEXT_PUBLIC_`.
+  - `NEXT_PUBLIC_IPFS_GATEWAY` : la passerelle dédiée affichée sur la page Gateways de Pinata (`https://<nom>.mypinata.cloud`). Vide, les photos passent par `https://ipfs.io`, plus lente.
+- Sans `PINATA_JWT`, tout le reste fonctionne ; seul l'envoi de photo répond qu'il n'est pas configuré.
+
 ## Hashtags
 
 Un post peut contenir jusqu'à 5 hashtags (`#web3`, lettres sans accent, chiffres et `_`, au moins une lettre, 32 caractères au plus, casse ignorée).

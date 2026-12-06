@@ -32,6 +32,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 | `MAX_HASHTAGS_PER_POST` | 5 | Nombre maximal de hashtags distincts dans un post |
 | `MAX_HASHTAG_LENGTH` | 32 | Longueur maximale d'un hashtag, `#` exclu |
 | `MAX_MENTIONS_PER_POST` | 3 | Nombre maximal de mentions distinctes dans un post |
+| `MAX_AVATAR_CID_LENGTH` | 100 | Longueur maximale du CID d'une photo de profil (un CID fait 46 à 59 caractères) |
 
 ### Données
 
@@ -48,6 +49,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 | `TaggedPost` | `id` et `timestamp` (deux `uint64`, un seul slot) : un post portant un hashtag, avec sa date de publication |
 | `hashtagPosts` | `nom du hashtag → TaggedPost[]` (privé) : les posts de chaque hashtag, dans l'ordre de publication |
 | `hashtags` | Tableau des noms de hashtags (privé), dans l'ordre de création : un mapping ne permet pas de lister ses clés |
+| `avatars` | `address → string` (public) : CID IPFS de la photo de profil, vide sans photo. À part de `Author` pour ne pas changer ce que renvoie `authors` |
 
 Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `PostCreated`.
 
@@ -73,6 +75,8 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 | `replyToPost(parentId, content)` | Inscrit | Publie une réponse à un post autonome |
 | `getReplies(id, offset, limit)` | Lecture | Une page des ids des réponses d'un post, de la plus ancienne à la plus récente ; vide si le post est masqué |
 | `isPostHidden(id)` | Lecture | Vrai si le post est masqué, ou si c'est une réponse dont le parent est masqué (lu par `Boosts`) |
+| `setAvatar(cid)` | Inscrit | Enregistre le CID IPFS de sa photo (vide : retire la photo). Lettres et chiffres seulement, 100 caractères au plus, sinon `InvalidAvatarCid` |
+| `getAvatars(addresses)` | Lecture | Les CID de plusieurs comptes en un appel, dans l'ordre des adresses (vide sans photo) |
 | `getAuthorByPseudo(pseudo)` | Lecture | Adresse qui possède ce pseudo (insensible à la casse), `address(0)` si libre ; revert si le pseudo est mal formé |
 
 ### Règles de gestion
@@ -137,11 +141,11 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 
 ### Événements
 
-`AuthorRegistered`, `PostCreated`, `PostLiked`, `PostDisliked`, `PostReposted`, `PostHidden`, `AdminPromoted`, `AdminRevoked`, `Mentioned(postId indexed, user indexed)`.
+`AuthorRegistered`, `PostCreated`, `PostLiked`, `PostDisliked`, `PostReposted`, `PostHidden`, `AdminPromoted`, `AdminRevoked`, `Mentioned(postId indexed, user indexed)`, `AvatarChanged(author indexed, cid)`.
 
 ### Erreurs personnalisées
 
-`NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `TooManyHashtags`, `HashtagTooLong`, `TooManyMentions`, `PostNotFound`, `AlreadyVoted`, `CannotRepostOwnPost`, `CannotRepostHiddenPost`, `AlreadyReposted`, `CannotVoteHiddenPost`, `CannotReplyToReply`, `CannotReplyToHiddenPost`, `TooManyReplies`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`.
+`NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `TooManyHashtags`, `HashtagTooLong`, `TooManyMentions`, `PostNotFound`, `AlreadyVoted`, `CannotRepostOwnPost`, `CannotRepostHiddenPost`, `AlreadyReposted`, `CannotVoteHiddenPost`, `CannotReplyToReply`, `CannotReplyToHiddenPost`, `TooManyReplies`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`, `InvalidAvatarCid`.
 
 ### Contrat `DM` (messagerie privée)
 
@@ -233,6 +237,8 @@ Variables d'environnement requises :
 | `NEXT_PUBLIC_RPC_URL` | RPC du front, facultatif : sans lui, wagmi passe par le RPC par défaut de la chaîne. Sur Base Sepolia, Alchemy Pay As You Go (clé restreinte au domaine du site), qui accepte de grandes tranches de blocs sans limite de débit gênante (voir [deploiement.md](deploiement.md#lecture-des-événements--le-choix-du-rpc)) |
 | `NEXT_PUBLIC_LOGS_BLOCK_RANGE` | Nombre de blocs lus par appel `eth_getLogs`, facultatif : illimité en local, 50 000 par défaut ailleurs, `1000000` sur Base Sepolia. Une tranche refusée par le RPC affiche une erreur qui nomme la plage et cette variable |
 | `NEXT_PUBLIC_SITE_URL` | Adresse du site annoncée aux wallets par Reown (défaut `http://localhost:3000`) |
+| `PINATA_JWT` | Clé d'API Pinata pour déposer les photos de profil sur IPFS. **Secrète, sans `NEXT_PUBLIC_`** : lue seulement par la route serveur `/api/avatar`. Absente : l'envoi de photo répond « non configuré » |
+| `NEXT_PUBLIC_IPFS_GATEWAY` | Passerelle IPFS qui affiche les photos, facultative : la passerelle dédiée Pinata (`https://<nom>.mypinata.cloud`), sinon `https://ipfs.io`, plus lente |
 
 Les adresses des contrats et leurs blocs de déploiement (point de départ de la lecture des événements) ne sont pas des variables : `npm run sync-deployments` les lit dans `back/ignition/deployments/chain-*/` (`deployed_addresses.json`, et `journal.jsonl` pour les blocs et l'adresse de l'USDC passée à SocialToken) et génère `src/config/deployments.ts`, commité et indexé par chainId. `src/config/deployment.ts` choisit l'entrée de la chaîne visée ; sans elle, le front refuse de démarrer. Le modèle des variables, commenté, est `front/.env.example`.
 
@@ -303,6 +309,13 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 - Onglet « Posts et retweets » : les entrées de l'auteur par pages de 10 (« Voir plus »), du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter` (tous deux indexés), puis lecture des posts concernés. Mêmes cartes que le fil (votes, retweet, lien ✉️), rafraîchissement toutes les minutes.
 - Onglet « Mentions » : les posts et réponses qui citent ce compte, par pages de 10 (« Voir plus »), du plus récent au plus ancien : événements `Mentioned` filtrés sur `user`, puis lecture des posts. Les posts masqués sont écartés. Public sur tous les profils, comme les dons. Vide : « Personne n'a encore mentionné @x. ».
 - Lien « Mon profil » dans le header, visible quand le compte connecté est inscrit.
+
+**Photos de profil**
+- Partout où un compte apparaît, l'avatar montre sa photo IPFS (`avatars`) par-dessus le rond en dégradé avec l'initiale ; l'initiale reste visible pendant le chargement, et revient si la passerelle ne répond pas. Les photos d'un fil entier sont lues en un seul appel `getAvatars` (les demandes d'un même rendu sont regroupées), puis gardées 5 minutes en cache.
+- Sur son propre profil : « Ajouter une photo » / « Changer la photo », et « Retirer ». Le navigateur recadre l'image en carré et la réduit en 256 × 256 WebP (quelques dizaines de Ko, sans les métadonnées EXIF comme la position GPS).
+- Envoi : le wallet signe un message daté (« Social : envoyer ma photo de profil sur IPFS », adresse, date), le front envoie l'image et la signature à la route `/api/avatar`, qui renvoie le CID ; puis une transaction `setAvatar(cid)`.
+- La route `/api/avatar` (serveur Next.js, la clé Pinata n'en sort jamais) vérifie : format PNG, JPEG ou WebP, 512 Ko au plus ; signature valide (smart wallets compris, ERC-1271) et datée de moins de 5 minutes ; adresse inscrite sur Social. Puis elle dépose l'image sur Pinata (réseau IPFS public).
+- Limites : un fichier déposé sur IPFS ne s'efface pas, retirer sa photo ne fait que la déréférencer ; pas de modération des photos ; pas de limite du nombre d'envois par adresse (une limite fiable demanderait un stockage côté serveur).
 
 **Dons**
 - Sur chaque profil, un bloc « Dons » liste les dons **reçus et envoyés** dans une seule liste, du plus récent au plus ancien : événements `Donation` filtrés sur `to` puis sur `from` (tous deux indexés), fusionnés et triés par bloc et position du log. Rafraîchissement toutes les minutes et après un don.
