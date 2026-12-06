@@ -327,12 +327,12 @@ Messages entre deux personnes, chiffrés de bout en bout dans le navigateur : la
 - Pas de forward secrecy : une clé privée qui fuite expose tout l'historique de ce compte.
 
 **Déverrouillage et conservation de la clé privée**
-- À l'arrivée sur `/messages`, bouton « Déverrouiller ma messagerie » qui demande la signature.
+- À l'arrivée sur `/messages`, si la clé publique est déjà publiée, bouton « Déverrouiller ma messagerie » qui demande la signature.
 - La paire de clés est gardée dans le `sessionStorage` (`tweetchain:messaging-keys`) : elle survit à un rechargement et à la navigation, elle est effacée à la fermeture de l'onglet et à la déconnexion du wallet, et elle est ignorée si un autre compte est connecté. Jamais de `localStorage`.
 - Si le stockage est indisponible, la clé reste en mémoire seulement.
 
 **Activation**
-- Si le compte n'a pas encore de clé publique on-chain, bouton « Activer la messagerie » (`setPubKey`, une transaction une fois pour toutes).
+- Si le compte n'a pas encore de clé publique on-chain, un seul bouton « Activer la messagerie » enchaîne la signature puis la transaction `setPubKey` (une fois pour toutes) : l'une sans l'autre ne sert à rien. Si la transaction est refusée, un nouveau clic la relance sans redemander la signature.
 - Le front ne remplace jamais une clé existante. Si la clé publiée ne correspond pas à celle dérivée de la signature (wallet à signature non déterministe), un avertissement bloque la messagerie.
 - Accès réservé aux comptes inscrits sur Social, connectés sur le bon réseau.
 

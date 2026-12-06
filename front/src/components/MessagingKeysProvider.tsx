@@ -50,9 +50,9 @@ export function MessagingKeysProvider({ children }: { children: ReactNode }) {
   const current = unlocked ?? stored;
   const keys = current !== null && current.owner === address ? current.keys : null;
 
-  async function unlock() {
+  async function unlock(): Promise<MessagingKeys | null> {
     if (!address) {
-      return;
+      return null;
     }
     setIsUnlocking(true);
     setError(null);
@@ -64,8 +64,10 @@ export function MessagingKeysProvider({ children }: { children: ReactNode }) {
       // Les conversations en cache peuvent dater d'une activation précédente (par exemple avant un
       // changement de compte) : on les relit tout de suite au lieu d'attendre le prochain rafraîchissement.
       await queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      return derived;
     } catch (unlockError) {
       setError(unlockError as Error);
+      return null;
     } finally {
       setIsUnlocking(false);
     }
