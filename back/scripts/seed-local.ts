@@ -151,7 +151,7 @@ if (!usdcAddress || !tokenAddress || !boostsAddress || !donationsAddress) {
   }
 
   // Bob met en avant le premier tweet d'alice : 100 SOC brûlés, 0,10 USDC d'excédent.
-  const boostPrice = await boosts.BOOST_PRICE();
+  const boostPrice = await boosts.boostPrice();
   await (await token.connect(bob).approve(boostsAddress, boostPrice)).wait();
   await (await boosts.connect(bob).boost(0)).wait();
 
