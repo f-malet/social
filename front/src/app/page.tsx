@@ -8,7 +8,7 @@ export default function Home() {
       <AccountPanel />
       <BoostedPosts />
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-muted">Derniers posts</h2>
+        <h2 className="section-title">Derniers posts</h2>
         <Feed />
       </section>
     </>

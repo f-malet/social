@@ -1,11 +1,13 @@
 "use client";
 
+import { Mail } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { isAddressEqual, zeroAddress } from "viem";
 import type { Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
+import { Avatar } from "@/components/Avatar";
 import { DonationPanel } from "@/components/DonationPanel";
 import { dedupeFeedItems, FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
@@ -21,7 +23,6 @@ type FeedQuery = ReturnType<typeof useAuthorPosts> | ReturnType<typeof useMentio
 
 // Le rendu commun aux onglets Posts et Mentions : chargement, erreur, liste et « Voir plus ».
 function PostList({ posts, emptyText }: { posts: FeedQuery; emptyText: string }) {
-
   if (posts.isPending) {
     return <p className="text-muted">Chargement des posts…</p>;
   }
@@ -79,17 +80,7 @@ function TabButton({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={isActive}
-      onClick={onClick}
-      className={`rounded-lg px-3 py-1 text-sm font-medium ${
-        isActive
-          ? "bg-accent text-on-accent"
-          : "text-muted hover:bg-surface-hover"
-      }`}
-    >
+    <button type="button" role="tab" aria-selected={isActive} onClick={onClick} className="tab">
       {children}
     </button>
   );
@@ -99,7 +90,7 @@ function NotFound() {
   return (
     <p className="panel">
       Profil introuvable.{" "}
-      <Link href="/" className="font-medium underline">
+      <Link href="/" className="link">
         Retour à l&apos;accueil
       </Link>
     </p>
@@ -130,11 +121,7 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
   }
 
   if (owner.isError || author.isError) {
-    return (
-      <p className={`panel text-danger`}>
-        {getReadErrorMessage(owner.error ?? author.error)}
-      </p>
-    );
+    return <p className="panel text-danger">{getReadErrorMessage(owner.error ?? author.error)}</p>;
   }
 
   if (owner.isPending) {
@@ -154,32 +141,40 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className={`panel flex flex-wrap items-center justify-between gap-3`}>
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold text-fg">
-            @{currentPseudo}
-          </h1>
-          <p className="flex items-baseline gap-2 text-sm text-muted">
-            <span className="font-mono" title={ownerAddress}>
-              {shortAddress(ownerAddress)}
+      <section className="profile-header">
+        <div className="profile-banner" />
+        <div className="flex flex-wrap items-end justify-between gap-3 px-4 pb-4">
+          <div className="-mt-12 flex flex-col gap-3">
+            <span className="w-fit rounded-full ring-4 ring-surface">
+              <Avatar address={ownerAddress} pseudo={currentPseudo} size="lg" />
             </span>
-            <span>
-              · {nbPosts.toString()} post{nbPosts > 1n ? "s" : ""}
-            </span>
-          </p>
+            <div className="flex flex-col gap-1">
+              <h1 className="text-2xl font-bold text-fg">@{currentPseudo}</h1>
+              <p className="flex items-baseline gap-2 text-sm text-muted">
+                <span className="font-mono" title={ownerAddress}>
+                  {shortAddress(ownerAddress)}
+                </span>
+                <span>
+                  · <span className="font-semibold text-fg">{nbPosts.toString()}</span> post
+                  {nbPosts > 1n ? "s" : ""}
+                </span>
+              </p>
+            </div>
+          </div>
+          {address && !isMe ? (
+            <Link
+              href={`/messages?to=${ownerAddress}`}
+              className="btn-primary flex items-center gap-2"
+            >
+              <Mail className="size-4" aria-hidden />
+              Message
+            </Link>
+          ) : null}
         </div>
-        {address && !isMe ? (
-          <Link
-            href={`/messages?to=${ownerAddress}`}
-            className="btn-primary"
-          >
-            Envoyer un message
-          </Link>
-        ) : null}
       </section>
       <DonationPanel recipient={ownerAddress} pseudo={currentPseudo} isMe={isMe} />
       <section className="flex flex-col gap-3">
-        <div role="tablist" className="flex gap-2">
+        <div role="tablist" className="flex border-b border-line">
           <TabButton isActive={tab === "posts"} onClick={() => setTab("posts")}>
             Posts et retweets
           </TabButton>

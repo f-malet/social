@@ -36,7 +36,7 @@ export function NewMessageForm() {
           value={recipient}
           onChange={(event) => setRecipient(event.target.value.trim())}
           placeholder="Adresse du destinataire (0x…)"
-          className="min-w-0 flex-1 rounded-lg border border-line bg-transparent px-3 py-2 font-mono text-sm"
+          className="min-w-0 flex-1 input font-mono text-sm"
         />
         <button
           type="submit"

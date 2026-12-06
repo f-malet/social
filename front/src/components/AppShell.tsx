@@ -52,7 +52,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <aside className="sticky top-0 hidden h-screen w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l border-line px-4 py-6 xl:flex">
-        <TrendsCard />
+        <Suspense>
+          <TrendsCard />
+        </Suspense>
         <p className="px-1 text-xs text-muted">
           Social · réseau social on-chain. Les posts, votes et dons sont enregistrés sur la blockchain.
         </p>

@@ -68,7 +68,7 @@ export function ComposeForm({ parentId }: { parentId?: bigint }) {
         onChange={(event) => setContent(event.target.value)}
         rows={3}
         placeholder={parentId === undefined ? "Quoi de neuf sur la blockchain ?" : "Ta réponse…"}
-        className="resize-none rounded-lg border border-line bg-transparent px-3 py-2"
+        className="resize-none input"
       />
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">

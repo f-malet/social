@@ -73,7 +73,7 @@ function PromoteForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <h2 className="font-medium text-fg">Ajouter un admin</h2>
+      <h2 className="subsection-title">Ajouter un admin</h2>
       <div className="flex gap-2">
         <label htmlFor="admin-target" className="sr-only">
           Pseudo ou adresse
@@ -109,7 +109,7 @@ function RevokeButton({ user }: { user: Address }) {
         type="button"
         disabled={isBusy || chainId !== socialContract.chainId}
         onClick={() => mutate({ ...socialContract, functionName: "revokeAdmin", args: [user] })}
-        className="rounded-lg border border-line px-2 py-1 text-sm text-muted hover:bg-surface-hover disabled:opacity-40"
+        className="btn-secondary px-2 py-1 text-muted"
       >
         {isBusy ? "Retrait…" : "Retirer"}
       </button>
@@ -130,7 +130,7 @@ function AdminList() {
 
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="font-medium text-fg">Admins actuels</h2>
+      <h2 className="subsection-title">Admins actuels</h2>
       <RefreshErrorNotice error={admins.error} />
       {admins.data.length === 0 ? (
         <p className="text-sm text-muted">Aucun admin.</p>
@@ -175,7 +175,7 @@ export function AdminPanel() {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-semibold text-fg">Administration</h1>
+        <h1 className="page-title">Administration</h1>
         <p className="text-sm text-muted">
           Les admins peuvent masquer n&apos;importe quel post. Seul le propriétaire des contrats
           les nomme ou les retire, et règle les paramètres ci-dessous.

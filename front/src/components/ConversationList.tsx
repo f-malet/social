@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
 import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { useConversations } from "@/hooks/useConversations";
 import { shortAddress } from "@/lib/shortAddress";
@@ -44,28 +45,31 @@ export function ConversationList() {
             <li key={conversation.counterpart}>
               <Link
                 href={`/messages?to=${conversation.counterpart}`}
-                className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-4 hover:bg-surface-hover"
+                className="panel flex items-center gap-3 text-fg transition-colors hover:bg-surface-hover"
               >
-                <div className="flex items-baseline justify-between gap-2">
-                  <div className="flex min-w-0 items-baseline gap-2">
-                    <span className="font-semibold text-fg">
-                      {conversation.pseudo ? `@${conversation.pseudo}` : "Inconnu"}
-                    </span>
-                    <span
-                      className="font-mono text-xs text-muted"
-                      title={conversation.counterpart}
-                    >
-                      {shortAddress(conversation.counterpart)}
-                    </span>
+                <Avatar address={conversation.counterpart} pseudo={conversation.pseudo ?? "?"} />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="flex min-w-0 items-baseline gap-2">
+                      <span className="font-semibold text-fg">
+                        {conversation.pseudo ? `@${conversation.pseudo}` : "Inconnu"}
+                      </span>
+                      <span
+                        className="font-mono text-xs text-muted"
+                        title={conversation.counterpart}
+                      >
+                        {shortAddress(conversation.counterpart)}
+                      </span>
+                    </div>
+                    <time className="shrink-0 text-xs text-muted">
+                      {formatDate(lastMessage.timestamp)}
+                    </time>
                   </div>
-                  <time className="shrink-0 text-xs text-muted">
-                    {formatDate(lastMessage.timestamp)}
-                  </time>
+                  <p className="truncate text-sm text-muted">
+                    {lastMessage.isMine ? "Toi : " : ""}
+                    {preview}
+                  </p>
                 </div>
-                <p className="truncate text-sm text-muted">
-                  {lastMessage.isMine ? "Toi : " : ""}
-                  {preview}
-                </p>
               </Link>
             </li>
           );

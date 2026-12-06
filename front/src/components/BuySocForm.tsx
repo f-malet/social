@@ -87,7 +87,7 @@ export function BuySocForm() {
           value={amountText}
           onChange={(event) => setAmountText(event.target.value)}
           placeholder="5"
-          className="w-32 rounded-lg border border-line bg-transparent px-3 py-2"
+          className="w-32 input"
         />
         <span className="text-sm">USDC</span>
         <button

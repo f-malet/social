@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTrendingHashtags } from "@/hooks/useTrendingHashtags";
 import { TRENDS_WINDOW_DAYS } from "@/lib/fetchTrendingHashtags";
 
@@ -8,6 +9,12 @@ const MAX_TRENDS = 5;
 
 // Version courte des tendances, pour la colonne de droite.
 export function TrendsCard() {
+  const pathname = usePathname();
+  // Sur /trends, la page montre déjà la liste complète.
+  return pathname === "/trends" ? null : <TrendsSummary />;
+}
+
+function TrendsSummary() {
   const trends = useTrendingHashtags();
 
   return (

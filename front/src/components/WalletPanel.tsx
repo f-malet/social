@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleDollarSign, Coins } from "lucide-react";
 import { useAccount, useWriteContract } from "wagmi";
 import { BuySocForm } from "@/components/BuySocForm";
 import { isLocalChain } from "@/config/chain";
@@ -32,9 +33,13 @@ function TestUsdcButton() {
         type="button"
         disabled={isBusy}
         onClick={() =>
-          mutate({ ...usdcContract, functionName: "mint", args: [address, TEST_USDC_AMOUNT] })
+          mutate({
+            ...usdcContract,
+            functionName: "mint",
+            args: [address, TEST_USDC_AMOUNT],
+          })
         }
-        className="self-start rounded-lg border border-line px-4 py-2 text-sm font-medium disabled:opacity-40"
+        className="btn-secondary self-start"
       >
         {isBusy ? "Envoi…" : "Obtenir 100 USDC de test"}
       </button>
@@ -52,38 +57,50 @@ export function WalletPanel() {
   }
 
   return (
-    <section className={`panel flex flex-col gap-3`}>
-      <h2 className="text-sm font-medium uppercase tracking-wide text-muted">Portefeuille</h2>
+    <section className="flex flex-col gap-4">
+      <h1 className="page-title">Portefeuille</h1>
       {isError ? (
-        <p className="text-danger">Impossible de lire les soldes.</p>
+        <p className="panel text-danger">Impossible de lire les soldes.</p>
       ) : (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-          <dt>USDC</dt>
-          <dd className="font-semibold text-fg">
-            {usdc !== undefined ? formatTokenAmount(usdc, USDC_DECIMALS) : "…"}
-          </dd>
-          <dt>SOC</dt>
-          <dd className="font-semibold text-fg">
-            {soc !== undefined ? formatTokenAmount(soc, 18) : "…"}
-          </dd>
-        </dl>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="stat stat-soc">
+            <span className="stat-label">
+              <Coins className="size-4" aria-hidden />
+              SOC
+            </span>
+            <span className="stat-value">
+              {soc !== undefined ? formatTokenAmount(soc, 18) : "…"}
+            </span>
+          </div>
+          <div className="stat">
+            <span className="stat-label">
+              <CircleDollarSign className="size-4" aria-hidden />
+              USDC
+            </span>
+            <span className="stat-value">
+              {usdc !== undefined ? formatTokenAmount(usdc, USDC_DECIMALS) : "…"}
+            </span>
+          </div>
+        </div>
       )}
       <p className="text-sm text-muted">1 SOC = 0,001 USDC (1 USDC = 1 000 SOC).</p>
-      <BuySocForm />
-      <hr className="border-line" />
-      <RedeemSocForm />
-      {isLocalChain ? (
-        <TestUsdcButton />
-      ) : (
-        <a
-          href="https://faucet.circle.com"
-          target="_blank"
-          rel="noreferrer"
-          className="text-sm underline"
-        >
-          Obtenir des USDC de test (faucet Circle)
-        </a>
-      )}
+      <div className="panel flex flex-col gap-4">
+        <BuySocForm />
+        <hr className="border-line" />
+        <RedeemSocForm />
+        {isLocalChain ? (
+          <TestUsdcButton />
+        ) : (
+          <a
+            href="https://faucet.circle.com"
+            target="_blank"
+            rel="noreferrer"
+            className="link text-sm"
+          >
+            Obtenir des USDC de test (faucet Circle)
+          </a>
+        )}
+      </div>
     </section>
   );
 }

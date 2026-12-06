@@ -51,7 +51,7 @@ export function RegisterForm() {
           maxLength={MAX_PSEUDO_LENGTH}
           placeholder="alice"
           autoComplete="off"
-          className="flex-1 rounded-lg border border-line bg-transparent px-3 py-2"
+          className="flex-1 input"
         />
         <button
           type="submit"

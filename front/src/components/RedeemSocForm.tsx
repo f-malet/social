@@ -63,14 +63,14 @@ export function RedeemSocForm() {
           value={amountText}
           onChange={(event) => setAmountText(event.target.value)}
           placeholder="900"
-          className="w-32 rounded-lg border border-line bg-transparent px-3 py-2"
+          className="w-32 input"
         />
         <span className="text-sm">SOC</span>
         <button
           type="button"
           disabled={redeemableBalance === 0n || isBusy}
           onClick={() => setAmountText(formatEther(redeemableBalance))}
-          className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-40"
+          className="btn-secondary"
         >
           Tout revendre
         </button>

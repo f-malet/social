@@ -62,7 +62,7 @@ function WithdrawForm({ surplus }: { surplus: bigint }) {
         value={recipient}
         onChange={(event) => setRecipient(event.target.value.trim())}
         placeholder="0x…"
-        className={`input font-mono text-sm`}
+        className="input font-mono text-sm"
       />
       {recipient !== "" && !isRecipientValid ? (
         <p className="text-sm text-danger">Adresse invalide.</p>
@@ -77,14 +77,14 @@ function WithdrawForm({ surplus }: { surplus: bigint }) {
           value={amountText}
           onChange={(event) => setAmountText(event.target.value)}
           placeholder="0.1"
-          className={`input w-32`}
+          className="input w-32"
         />
         <span className="text-sm">USDC</span>
         <button
           type="button"
           disabled={surplus === 0n || isBusy}
           onClick={() => setAmountText(formatUnits(surplus, USDC_DECIMALS))}
-          className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-40"
+          className="btn-secondary"
         >
           Tout retirer
         </button>
@@ -123,8 +123,8 @@ export function TreasuryPanel() {
   }
 
   return (
-    <section className={`panel flex flex-col gap-3`}>
-      <h2 className="text-sm font-medium uppercase tracking-wide text-muted">Trésorerie</h2>
+    <section className="panel flex flex-col gap-3">
+      <h2 className="section-title">Trésorerie</h2>
       {isError || held === undefined || reserve === undefined || surplus === undefined ? (
         <p className="text-danger">Impossible de lire la trésorerie.</p>
       ) : (

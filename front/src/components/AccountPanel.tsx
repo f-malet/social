@@ -26,7 +26,7 @@ export function AccountPanel() {
 
   if (chainId !== socialContract.chainId) {
     return (
-      <div className={`panel flex items-center justify-between gap-3`}>
+      <div className="panel flex items-center justify-between gap-3">
         <span>Ton wallet n&apos;est pas sur le bon réseau.</span>
         <button
           type="button"

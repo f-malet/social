@@ -108,6 +108,64 @@ body {
     @apply flex items-center gap-1.5 px-4 text-sm text-muted;
   }
 
+  /* En-tête de profil : bandeau en dégradé, puis avatar qui le chevauche. */
+  .profile-header {
+    @apply overflow-hidden rounded-xl border border-line bg-surface;
+  }
+  .profile-banner {
+    @apply h-28 bg-linear-to-r from-accent to-accent-2;
+  }
+
+  /* Onglet (profil, historique des dons) : souligné en violet quand il est actif. */
+  .tab {
+    @apply -mb-px border-b-2 border-transparent px-4 py-2 text-sm font-medium text-muted transition-colors hover:text-fg aria-selected:border-accent aria-selected:text-accent aria-pressed:border-accent aria-pressed:text-accent;
+  }
+
+  /* Titres : de page, de section (petites capitales), de bloc dans un panneau. */
+  .page-title {
+    @apply text-2xl font-bold tracking-tight text-fg;
+  }
+  .section-title {
+    @apply text-sm font-medium tracking-wide text-muted uppercase;
+  }
+  .subsection-title {
+    @apply font-semibold text-fg;
+  }
+
+  /* Filtre en pastille (historique des dons). */
+  .chip {
+    @apply rounded-full border border-line px-3 py-1 text-sm text-muted transition-colors hover:bg-surface-hover aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:font-semibold aria-pressed:text-accent;
+  }
+
+  /* Carte de solde (portefeuille, trésorerie) ; .stat-soc la colore en ambre. */
+  .stat {
+    @apply flex flex-col gap-1 rounded-xl border border-line bg-surface p-4;
+  }
+  .stat-label {
+    @apply flex items-center gap-1.5 text-sm text-muted;
+  }
+  .stat-value {
+    @apply text-2xl font-bold tracking-tight text-fg tabular-nums;
+  }
+  .stat-soc {
+    @apply border-soc/40 bg-soc/5;
+  }
+  .stat-soc .stat-value,
+  .stat-soc .stat-label {
+    @apply text-soc;
+  }
+
+  /* Bulles de conversation : les miennes en dégradé à droite, celles de l'autre à gauche. */
+  .bubble {
+    @apply max-w-[80%] rounded-2xl px-3 py-2;
+  }
+  .bubble-mine {
+    @apply self-end rounded-br-sm bg-linear-to-br from-accent to-accent-2 text-on-accent;
+  }
+  .bubble-theirs {
+    @apply self-start rounded-bl-sm border border-line bg-surface text-fg;
+  }
+
   .logo {
     @apply flex items-center justify-center gap-2 px-3 text-2xl font-bold tracking-tight text-accent xl:justify-start;
   }

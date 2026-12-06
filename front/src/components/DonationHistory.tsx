@@ -96,11 +96,7 @@ export function DonationHistory({ history }: { history: History }) {
               setFilter(value);
               setVisible(PAGE_SIZE);
             }}
-            className={`rounded-full border px-3 py-1 text-sm ${
-              filter === value
-                ? "border-accent font-semibold text-fg"
-                : "border-line text-muted hover:bg-surface-hover"
-            }`}
+            className="chip"
           >
             {label}
           </button>

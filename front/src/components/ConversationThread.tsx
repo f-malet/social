@@ -48,11 +48,7 @@ function ThreadMessages({ counterpart }: { counterpart: Address }) {
         {conversation.messages.map((message) => (
           <li
             key={message.id}
-            className={`max-w-[80%] rounded-2xl px-3 py-2 ${
-              message.isMine
-                ? "self-end bg-accent text-on-accent"
-                : "self-start bg-surface-hover text-fg"
-            }`}
+            className={message.isMine ? "bubble bubble-mine" : "bubble bubble-theirs"}
           >
             {message.text === null ? (
               <p className="italic opacity-70">Message illisible</p>

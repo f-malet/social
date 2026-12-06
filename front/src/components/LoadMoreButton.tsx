@@ -26,7 +26,7 @@ export function LoadMoreButton({
         type="button"
         onClick={fetchNextPage}
         disabled={isFetchingNextPage}
-        className="rounded-lg border border-line px-4 py-2 text-sm font-medium text-muted hover:bg-surface-hover disabled:opacity-40"
+        className="btn-secondary px-4 font-medium"
       >
         {isFetchingNextPage ? "Chargement…" : "Voir plus"}
       </button>

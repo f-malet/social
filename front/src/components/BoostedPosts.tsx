@@ -31,7 +31,7 @@ export function BoostedPosts() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium uppercase tracking-wide text-muted">Mis en avant</h2>
+      <h2 className="section-title">Mis en avant</h2>
       <RefreshErrorNotice error={boosts.error} />
       <ul className="flex flex-col gap-3">
         {boosts.data.map(({ post, until }) => (

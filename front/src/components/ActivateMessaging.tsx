@@ -43,7 +43,7 @@ export function ActivateMessaging({ children }: { children: ReactNode }) {
 
   if (published.isError) {
     return (
-      <p className={`panel text-danger`}>
+      <p className="panel text-danger">
         Impossible de lire le contrat de messagerie. Est-il déployé ?
       </p>
     );
@@ -55,7 +55,7 @@ export function ActivateMessaging({ children }: { children: ReactNode }) {
     const error = publishError ?? unlockError;
 
     return (
-      <div className={`panel flex flex-col gap-3`}>
+      <div className="panel flex flex-col gap-3">
         <p>
           Pour envoyer et recevoir des messages chiffrés, active ta messagerie.
           Ton wallet te demande d&apos;abord une signature gratuite, qui calcule
@@ -77,7 +77,7 @@ export function ActivateMessaging({ children }: { children: ReactNode }) {
 
   if (!keys) {
     return (
-      <div className={`panel flex flex-col gap-3`}>
+      <div className="panel flex flex-col gap-3">
         <p>
           Tes messages sont chiffrés. Signe le message de déverrouillage dans ton
           wallet pour les lire : la signature est gratuite et ne crée pas de
@@ -99,7 +99,7 @@ export function ActivateMessaging({ children }: { children: ReactNode }) {
   // Ne jamais écraser une clé existante : les messages déjà reçus deviendraient illisibles.
   if (published.data.toLowerCase() !== bytesToHex(keys.publicKey).toLowerCase()) {
     return (
-      <p className={`panel text-warning`}>
+      <p className="panel text-warning">
         La clé publiée pour ce compte ne correspond pas à celle générée par ta
         signature. Ton wallet ne produit sans doute pas toujours la même
         signature : la messagerie ne peut pas fonctionner avec lui.

@@ -121,7 +121,7 @@ function DonateForm({ recipient, pseudo }: { recipient: Address; pseudo: string 
           value={amountText}
           onChange={(event) => setAmountText(event.target.value)}
           placeholder="100"
-          className="w-32 rounded-lg border border-line bg-transparent px-3 py-2"
+          className="w-32 input"
         />
         <span className="text-sm">SOC</span>
         <button
@@ -173,8 +173,8 @@ export function DonationPanel({
   const history = useDonationHistory(recipient);
 
   return (
-    <section className={`panel flex flex-col gap-3`}>
-      <h2 className="text-sm font-medium uppercase tracking-wide text-muted">Dons</h2>
+    <section className="panel flex flex-col gap-3">
+      <h2 className="section-title">Dons</h2>
       {history.isPending ? <p className="text-sm text-muted">Chargement des dons…</p> : null}
       {history.data !== undefined ? <DonationHistory history={history.data} /> : null}
       {history.isError && history.data === undefined ? (

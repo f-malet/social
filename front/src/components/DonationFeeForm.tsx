@@ -63,7 +63,7 @@ export function DonationFeeForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <h2 className="font-medium text-fg">Commission des dons</h2>
+      <h2 className="subsection-title">Commission des dons</h2>
       <p className="text-sm text-muted">
         Actuellement <span className="font-semibold">{formatBps(feeBps.data)}</span> de chaque don
         sont brûlés au profit de la trésorerie. Le changement ne vaut que pour les dons suivants.
@@ -80,7 +80,7 @@ export function DonationFeeForm() {
               value={percentText}
               onChange={(event) => setPercentText(event.target.value)}
               placeholder={`De 0 à ${formatBps(maxBps.data)}`}
-              className="w-40 rounded-lg border border-line bg-transparent px-3 py-2"
+              className="w-40 input"
             />
             <span className="text-muted">%</span>
             <button

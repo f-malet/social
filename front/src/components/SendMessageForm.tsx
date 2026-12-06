@@ -91,7 +91,7 @@ export function SendMessageForm({ recipient }: { recipient: Address }) {
         onChange={(event) => setText(limitLength(event.target.value))}
         rows={3}
         placeholder="Ton message, chiffré de bout en bout"
-        className="resize-none rounded-lg border border-line bg-transparent px-3 py-2"
+        className="resize-none input"
       />
       <div className="flex items-center justify-between">
         <span className={isTooLong ? "text-sm text-danger" : "text-sm text-muted"}>

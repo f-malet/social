@@ -50,7 +50,7 @@ export function TrendingHashtags() {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-semibold text-fg">Tendances</h1>
+        <h1 className="page-title">Tendances</h1>
         <p className="text-sm text-muted">
           Les hashtags les plus utilisés ces {TRENDS_WINDOW_DAYS} derniers jours.
         </p>

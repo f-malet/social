@@ -133,7 +133,7 @@ export function BoostSettingsForm() {
 
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="font-medium text-fg">Mises en avant</h2>
+      <h2 className="subsection-title">Mises en avant</h2>
       <p className="text-sm text-muted">
         Actuellement <span className="font-semibold">{formatSoc(price)}</span> brûlés pour{" "}
         <span className="font-semibold">{formatDuration(duration)}</span> en tête du fil. Le

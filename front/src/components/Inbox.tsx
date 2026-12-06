@@ -30,7 +30,7 @@ export function Inbox() {
     <div className="flex flex-col gap-6">
       <NewMessageForm />
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-muted">
+        <h2 className="section-title">
           Conversations
         </h2>
         <ConversationList />

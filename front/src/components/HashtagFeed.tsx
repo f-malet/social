@@ -48,7 +48,7 @@ function HashtagPosts({ name }: { name: string }) {
 export function HashtagFeed({ name }: { name: string }) {
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-fg">#{name}</h1>
+      <h1 className="page-title">#{name}</h1>
       {isValidHashtagName(name) ? (
         <HashtagPosts name={name} />
       ) : (
