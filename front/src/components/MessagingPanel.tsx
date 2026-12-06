@@ -8,9 +8,6 @@ import { ActivateMessaging } from "@/components/ActivateMessaging";
 import { Inbox } from "@/components/Inbox";
 import { socialContract } from "@/config/socialContract";
 
-const PANEL_CLASSES =
-  "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
-
 export function MessagingPanel() {
   const { address, isConnected, chainId } = useAccount();
   const author = useReadContract({
@@ -21,12 +18,12 @@ export function MessagingPanel() {
   });
 
   if (!isConnected) {
-    return <p className={PANEL_CLASSES}>Connecte ton wallet pour accéder à tes messages.</p>;
+    return <p className="panel">Connecte ton wallet pour accéder à tes messages.</p>;
   }
 
   if (chainId !== socialContract.chainId) {
     return (
-      <p className={PANEL_CLASSES}>
+      <p className="panel">
         Ton wallet n&apos;est pas sur le bon réseau.{" "}
         <Link href="/" className="font-medium underline">
           Retour à l&apos;accueil
@@ -36,14 +33,14 @@ export function MessagingPanel() {
   }
 
   if (author.isPending) {
-    return <p className={PANEL_CLASSES}>Chargement de ton profil…</p>;
+    return <p className="panel">Chargement de ton profil…</p>;
   }
 
   const [, exists] = author.data ?? ["", false];
 
   if (!exists) {
     return (
-      <p className={PANEL_CLASSES}>
+      <p className="panel">
         Inscris-toi d&apos;abord pour utiliser la messagerie.{" "}
         <Link href="/" className="font-medium underline">
           S&apos;inscrire

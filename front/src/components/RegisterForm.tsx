@@ -38,9 +38,9 @@ export function RegisterForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
+      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"
     >
-      <label htmlFor="pseudo" className="font-medium text-zinc-950 dark:text-zinc-50">
+      <label htmlFor="pseudo" className="font-medium text-fg">
         Choisis ton pseudo pour t&apos;inscrire
       </label>
       <div className="flex gap-2">
@@ -51,21 +51,21 @@ export function RegisterForm() {
           maxLength={MAX_PSEUDO_LENGTH}
           placeholder="alice"
           autoComplete="off"
-          className="flex-1 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+          className="flex-1 rounded-lg border border-line bg-transparent px-3 py-2"
         />
         <button
           type="submit"
           disabled={!isValid || isBusy}
-          className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950"
+          className="btn-primary"
         >
           {isBusy ? "Inscription…" : "S'inscrire"}
         </button>
       </div>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted">
         1 à {MAX_PSEUDO_LENGTH} caractères : lettres, chiffres et _. La casse est ignorée.
       </p>
       {error ? (
-        <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p>
+        <p className="text-sm text-danger">{getContractErrorMessage(error)}</p>
       ) : null}
     </form>
   );

@@ -18,7 +18,7 @@ export function MessageAuthorLink({ author, pseudo }: { author: Address; pseudo:
       href={`/messages?to=${author}`}
       title={`Envoyer un message privé à @${pseudo}`}
       aria-label={`Envoyer un message privé à @${pseudo}`}
-      className="rounded-md px-1 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-950 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+      className="rounded-md px-1 text-sm text-muted hover:bg-surface-hover hover:text-fg"
     >
       ✉️
     </Link>

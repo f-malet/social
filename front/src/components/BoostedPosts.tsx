@@ -18,7 +18,7 @@ export function BoostedPosts() {
 
   if (boosts.isError && boosts.data === undefined) {
     return (
-      <p className="text-red-600">
+      <p className="text-danger">
         Impossible de lire les tweets mis en avant. {getReadErrorMessage(boosts.error)}
       </p>
     );
@@ -30,12 +30,12 @@ export function BoostedPosts() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Mis en avant</h2>
+      <h2 className="text-sm font-medium uppercase tracking-wide text-muted">Mis en avant</h2>
       <RefreshErrorNotice error={boosts.error} />
       <ul className="flex flex-col gap-3">
         {boosts.data.map(({ post, until }) => (
           <li key={`boost-${post.id}`} className="flex flex-col gap-1">
-            <p className="px-4 text-sm text-zinc-500">
+            <p className="px-4 text-sm text-muted">
               🚀 Mis en avant jusqu&apos;au <time>{formatDate(until)}</time>
             </p>
             <PostCard post={post} />

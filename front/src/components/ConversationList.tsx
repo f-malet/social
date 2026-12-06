@@ -17,19 +17,19 @@ export function ConversationList() {
   const conversations = useConversations();
 
   if (conversations.isPending) {
-    return <p className="text-zinc-500">Déchiffrement de tes messages…</p>;
+    return <p className="text-muted">Déchiffrement de tes messages…</p>;
   }
 
   if (conversations.data === undefined) {
     return (
-      <p className="text-red-600">
+      <p className="text-danger">
         Impossible de lire tes messages. {getReadErrorMessage(conversations.error)}
       </p>
     );
   }
 
   if (conversations.data.length === 0) {
-    return <p className="text-zinc-500">Aucun message pour l&apos;instant.</p>;
+    return <p className="text-muted">Aucun message pour l&apos;instant.</p>;
   }
 
   return (
@@ -44,25 +44,25 @@ export function ConversationList() {
             <li key={conversation.counterpart}>
               <Link
                 href={`/messages?to=${conversation.counterpart}`}
-                className="flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white p-4 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-4 hover:bg-surface-hover"
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <div className="flex min-w-0 items-baseline gap-2">
-                    <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+                    <span className="font-semibold text-fg">
                       {conversation.pseudo ? `@${conversation.pseudo}` : "Inconnu"}
                     </span>
                     <span
-                      className="font-mono text-xs text-zinc-500"
+                      className="font-mono text-xs text-muted"
                       title={conversation.counterpart}
                     >
                       {shortAddress(conversation.counterpart)}
                     </span>
                   </div>
-                  <time className="shrink-0 text-xs text-zinc-500">
+                  <time className="shrink-0 text-xs text-muted">
                     {formatDate(lastMessage.timestamp)}
                   </time>
                 </div>
-                <p className="truncate text-sm text-zinc-600 dark:text-zinc-400">
+                <p className="truncate text-sm text-muted">
                   {lastMessage.isMine ? "Toi : " : ""}
                   {preview}
                 </p>

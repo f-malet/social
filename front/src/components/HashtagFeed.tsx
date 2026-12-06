@@ -11,17 +11,17 @@ function HashtagPosts({ name }: { name: string }) {
   const posts = useHashtagPosts(name);
 
   if (posts.isPending) {
-    return <p className="text-zinc-500">Chargement des posts…</p>;
+    return <p className="text-muted">Chargement des posts…</p>;
   }
 
   if (posts.data === undefined) {
-    return <p className="text-red-600">{getReadErrorMessage(posts.error)}</p>;
+    return <p className="text-danger">{getReadErrorMessage(posts.error)}</p>;
   }
 
   const items = dedupeFeedItems(posts.data.pages.flatMap((page) => page.items));
 
   if (items.length === 0 && !posts.hasNextPage) {
-    return <p className="text-zinc-500">Aucun post avec #{name} pour l&apos;instant.</p>;
+    return <p className="text-muted">Aucun post avec #{name} pour l&apos;instant.</p>;
   }
 
   return (
@@ -48,11 +48,11 @@ function HashtagPosts({ name }: { name: string }) {
 export function HashtagFeed({ name }: { name: string }) {
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold text-zinc-950 dark:text-zinc-50">#{name}</h1>
+      <h1 className="text-2xl font-semibold text-fg">#{name}</h1>
       {isValidHashtagName(name) ? (
         <HashtagPosts name={name} />
       ) : (
-        <p className="text-red-600">
+        <p className="text-danger">
           Hashtag invalide : lettres sans accent, chiffres et _ uniquement, avec au moins une lettre.
         </p>
       )}

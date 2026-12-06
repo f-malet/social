@@ -76,7 +76,7 @@ export function BuySocForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium text-zinc-950 dark:text-zinc-50">Acheter des SOC</h3>
+      <h3 className="text-sm font-medium text-fg">Acheter des SOC</h3>
       <div className="flex items-center gap-2">
         <label htmlFor="buy-amount" className="sr-only">
           Montant en USDC
@@ -87,30 +87,30 @@ export function BuySocForm() {
           value={amountText}
           onChange={(event) => setAmountText(event.target.value)}
           placeholder="5"
-          className="w-32 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+          className="w-32 rounded-lg border border-line bg-transparent px-3 py-2"
         />
         <span className="text-sm">USDC</span>
         <button
           type="submit"
           disabled={!canBuy}
-          className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950"
+          className="btn-primary"
         >
           {buttonLabel}
         </button>
       </div>
       {socAmount !== null ? (
-        <p className="text-sm text-zinc-500">= {formatTokenAmount(socAmount, 18)} SOC</p>
+        <p className="text-sm text-muted">= {formatTokenAmount(socAmount, 18)} SOC</p>
       ) : null}
       {amountText.trim() !== "" && amount === null ? (
-        <p className="text-sm text-red-600">Montant invalide.</p>
+        <p className="text-sm text-danger">Montant invalide.</p>
       ) : null}
-      {isOverBalance ? <p className="text-sm text-red-600">Solde USDC insuffisant.</p> : null}
+      {isOverBalance ? <p className="text-sm text-danger">Solde USDC insuffisant.</p> : null}
       {receipt.isSuccess && boughtSoc !== null ? (
-        <p className="text-sm text-zinc-500">{formatTokenAmount(boughtSoc, 18)} SOC achetés.</p>
+        <p className="text-sm text-muted">{formatTokenAmount(boughtSoc, 18)} SOC achetés.</p>
       ) : null}
-      {error ? <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p> : null}
+      {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
       {receipt.isError ? (
-        <p className="text-sm text-red-600">{getContractErrorMessage(receipt.error)}</p>
+        <p className="text-sm text-danger">{getContractErrorMessage(receipt.error)}</p>
       ) : null}
     </form>
   );

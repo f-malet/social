@@ -16,11 +16,11 @@ export function Replies({ parentId }: { parentId: bigint }) {
 
   let list;
   if (replies.isPending) {
-    list = <p className="text-sm text-zinc-500">Chargement des réponses…</p>;
+    list = <p className="text-sm text-muted">Chargement des réponses…</p>;
   } else if (replies.data === undefined) {
-    list = <p className="text-sm text-red-600">{getReadErrorMessage(replies.error)}</p>;
+    list = <p className="text-sm text-danger">{getReadErrorMessage(replies.error)}</p>;
   } else if (shown.length === 0 && !replies.hasNextPage) {
-    list = <p className="text-sm text-zinc-500">Aucune réponse pour l&apos;instant.</p>;
+    list = <p className="text-sm text-muted">Aucune réponse pour l&apos;instant.</p>;
   } else {
     list = (
       <ul className="flex flex-col gap-3">
@@ -34,7 +34,7 @@ export function Replies({ parentId }: { parentId: bigint }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 border-l-2 border-zinc-200 pl-4 dark:border-zinc-800">
+    <div className="flex flex-col gap-3 border-l-2 border-line pl-4">
       {list}
       {/* Pas de « Tu as tout vu » ici : le formulaire de réponse suit directement. */}
       {replies.hasNextPage ? (

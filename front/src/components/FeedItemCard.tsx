@@ -37,7 +37,7 @@ export function FeedItemCard({ item }: { item: FeedItem }) {
 
   return (
     <div className="flex flex-col gap-1">
-      <p className="px-4 text-sm text-zinc-500">
+      <p className="px-4 text-sm text-muted">
         🔁{" "}
         <Link href={`/u/${item.reposterPseudo}`} className="font-medium hover:underline">
           @{item.reposterPseudo}

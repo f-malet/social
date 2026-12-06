@@ -14,7 +14,7 @@ import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import type { FeedPost } from "@/types/FeedPost";
 
 const BUTTON_CLASSES =
-  "rounded-lg border border-zinc-200 px-2 py-1 text-sm text-zinc-500 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-800";
+  "rounded-lg border border-line px-2 py-1 text-sm text-muted hover:bg-surface-hover disabled:opacity-40";
 
 // Masquer un post : réservé à son auteur et aux admins, comme dans le contrat (hidePost).
 // Le masquage est définitif, d'où une confirmation avant la transaction.
@@ -56,16 +56,16 @@ export function HideButton({ post }: { post: FeedPost }) {
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         {isBusy ? (
-          <span className="self-center text-xs text-zinc-500">Masquage en cours…</span>
+          <span className="self-center text-xs text-muted">Masquage en cours…</span>
         ) : isConfirming ? (
           <>
-            <span className="text-sm text-zinc-500">
+            <span className="text-sm text-muted">
               {isMine ? "Masquer ton post" : "Masquer ce post (admin)"} ? C&apos;est définitif.
             </span>
             <button
               type="button"
               onClick={hide}
-              className="rounded-lg bg-red-600 px-2 py-1 text-sm font-medium text-white hover:bg-red-700"
+              className="rounded-lg bg-danger px-2 py-1 text-sm font-medium text-on-accent hover:opacity-90"
             >
               Masquer
             </button>
@@ -84,7 +84,7 @@ export function HideButton({ post }: { post: FeedPost }) {
           </button>
         )}
       </div>
-      {error ? <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p> : null}
+      {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
     </div>
   );
 }

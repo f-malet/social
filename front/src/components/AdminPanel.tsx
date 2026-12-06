@@ -18,10 +18,7 @@ import { PSEUDO_PATTERN } from "@/lib/pseudoRules";
 import { shortAddress } from "@/lib/shortAddress";
 
 const PANEL_CLASSES =
-  "flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900";
-const INPUT_CLASSES =
-  "flex-1 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700";
-
+  "flex flex-col gap-3 rounded-xl border border-line bg-surface p-4";
 // Une transaction de gestion des admins : promotion ou retrait, puis relecture de la liste
 // et des droits (le bouton « Masquer » dépend de isAdmin).
 function useAdminWrite() {
@@ -76,7 +73,7 @@ function PromoteForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <h2 className="font-medium text-zinc-950 dark:text-zinc-50">Ajouter un admin</h2>
+      <h2 className="font-medium text-fg">Ajouter un admin</h2>
       <div className="flex gap-2">
         <label htmlFor="admin-target" className="sr-only">
           Pseudo ou adresse
@@ -86,18 +83,18 @@ function PromoteForm() {
           value={target}
           onChange={(event) => setTarget(event.target.value)}
           placeholder="Pseudo ou adresse 0x…"
-          className={INPUT_CLASSES}
+          className="flex-1 input"
         />
         <button
           type="submit"
           disabled={!isValid || isBusy || chainId !== socialContract.chainId}
-          className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950"
+          className="btn-primary"
         >
           {isBusy ? "Ajout…" : "Promouvoir"}
         </button>
       </div>
-      {lookupError ? <p className="text-sm text-red-600">{lookupError}</p> : null}
-      {error ? <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p> : null}
+      {lookupError ? <p className="text-sm text-danger">{lookupError}</p> : null}
+      {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
     </form>
   );
 }
@@ -112,11 +109,11 @@ function RevokeButton({ user }: { user: Address }) {
         type="button"
         disabled={isBusy || chainId !== socialContract.chainId}
         onClick={() => mutate({ ...socialContract, functionName: "revokeAdmin", args: [user] })}
-        className="rounded-lg border border-zinc-200 px-2 py-1 text-sm text-zinc-500 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-800"
+        className="rounded-lg border border-line px-2 py-1 text-sm text-muted hover:bg-surface-hover disabled:opacity-40"
       >
         {isBusy ? "Retrait…" : "Retirer"}
       </button>
-      {error ? <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p> : null}
+      {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
     </div>
   );
 }
@@ -125,30 +122,30 @@ function AdminList() {
   const admins = useAdmins();
 
   if (admins.isPending) {
-    return <p className="text-zinc-500">Chargement des admins…</p>;
+    return <p className="text-muted">Chargement des admins…</p>;
   }
   if (admins.data === undefined) {
-    return <p className="text-red-600">{getReadErrorMessage(admins.error)}</p>;
+    return <p className="text-danger">{getReadErrorMessage(admins.error)}</p>;
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="font-medium text-zinc-950 dark:text-zinc-50">Admins actuels</h2>
+      <h2 className="font-medium text-fg">Admins actuels</h2>
       <RefreshErrorNotice error={admins.error} />
       {admins.data.length === 0 ? (
-        <p className="text-sm text-zinc-500">Aucun admin.</p>
+        <p className="text-sm text-muted">Aucun admin.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
+        <ul className="flex flex-col divide-y divide-line">
           {admins.data.map((admin) => (
             <li key={admin.address} className="flex items-center justify-between gap-3 py-2">
               <div className="flex flex-wrap items-baseline gap-2">
-                <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+                <span className="font-semibold text-fg">
                   {admin.pseudo ? `@${admin.pseudo}` : "(non inscrit)"}
                 </span>
-                <span className="font-mono text-xs text-zinc-500" title={admin.address}>
+                <span className="font-mono text-xs text-muted" title={admin.address}>
                   {shortAddress(admin.address)}
                 </span>
-                {admin.isOwner ? <span className="text-xs text-zinc-500">propriétaire</span> : null}
+                {admin.isOwner ? <span className="text-xs text-muted">propriétaire</span> : null}
               </div>
               <RevokeButton user={admin.address} />
             </li>
@@ -166,20 +163,20 @@ export function AdminPanel() {
   const { isOwner, isPending } = useIsOwner();
 
   if (address === undefined) {
-    return <p className="text-zinc-500">Connecte le wallet propriétaire pour gérer les admins.</p>;
+    return <p className="text-muted">Connecte le wallet propriétaire pour gérer les admins.</p>;
   }
   if (isPending) {
-    return <p className="text-zinc-500">Chargement…</p>;
+    return <p className="text-muted">Chargement…</p>;
   }
   if (!isOwner) {
-    return <p className="text-zinc-500">Cette page est réservée au propriétaire du contrat.</p>;
+    return <p className="text-muted">Cette page est réservée au propriétaire du contrat.</p>;
   }
 
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-semibold text-zinc-950 dark:text-zinc-50">Administration</h1>
-        <p className="text-sm text-zinc-500">
+        <h1 className="text-2xl font-semibold text-fg">Administration</h1>
+        <p className="text-sm text-muted">
           Les admins peuvent masquer n&apos;importe quel post. Seul le propriétaire des contrats
           les nomme ou les retire, et règle les paramètres ci-dessous.
         </p>

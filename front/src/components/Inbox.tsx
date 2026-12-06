@@ -14,7 +14,7 @@ export function Inbox() {
   if (to !== null) {
     if (!isAddress(to)) {
       return (
-        <p className="text-red-600">
+        <p className="text-danger">
           Adresse invalide.{" "}
           <Link href="/messages" className="font-medium underline">
             Retour aux conversations
@@ -30,7 +30,7 @@ export function Inbox() {
     <div className="flex flex-col gap-6">
       <NewMessageForm />
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-muted">
           Conversations
         </h2>
         <ConversationList />

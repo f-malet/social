@@ -1,0 +1,65 @@
+/*
+ * Palette de Social : le seul fichier à modifier pour changer les couleurs du site.
+ * Les composants n'utilisent jamais ces variables directement, mais les classes définies
+ * dans globals.css (bg-surface, text-muted, btn-primary…), qui s'appuient sur elles.
+ *
+ * Pour un autre thème : copier le bloc :root, changer les valeurs, et l'activer avec
+ * un attribut data-theme sur <html> (voir l'exemple « ocean » en bas de fichier).
+ */
+
+:root {
+  /* Couleurs de marque */
+  --accent: #6d28d9; /* violet : actions principales, liens, onglet actif */
+  --accent-2: #4f46e5; /* indigo : fin du dégradé des boutons principaux */
+  --on-accent: #ffffff; /* texte posé sur l'accent */
+  --soc: #d97706; /* ambre : token SOC et mises en avant */
+
+  /* Fonds et texte */
+  --page: #f6f5fb; /* fond de page */
+  --surface: #ffffff; /* cartes, panneaux, en-têtes */
+  --surface-hover: #f1eefb; /* survol d'un élément sur une surface */
+  --line: #e4e1ef; /* bordures, séparateurs */
+  --fg: #1e1b2e; /* texte principal */
+  --muted: #6b6880; /* texte secondaire */
+
+  /* Couleurs d'état */
+  --danger: #dc2626;
+  --warning: #b45309;
+  --success: #16a34a;
+  --info: #2563eb;
+  --like: #db2777;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #a78bfa;
+    --accent-2: #818cf8;
+    --on-accent: #14111f;
+    --soc: #fbbf24;
+
+    --page: #0d0b14;
+    --surface: #17141f;
+    --surface-hover: #221d2e;
+    --line: #2c2639;
+    --fg: #ece9f5;
+    --muted: #9a96ab;
+
+    --danger: #f87171;
+    --warning: #fbbf24;
+    --success: #4ade80;
+    --info: #60a5fa;
+    --like: #f472b6;
+  }
+}
+
+/* Exemple de thème alternatif : <html data-theme="ocean"> (en clair seulement). */
+:root[data-theme="ocean"] {
+  --accent: #0052ff;
+  --accent-2: #0ea5e9;
+  --soc: #ea580c;
+  --page: #f5f8fc;
+  --surface-hover: #eaf1fd;
+  --line: #dde5f0;
+  --fg: #0f172a;
+  --muted: #64748b;
+}

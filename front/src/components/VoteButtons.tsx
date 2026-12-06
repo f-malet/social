@@ -18,9 +18,9 @@ import type { Vote } from "@/types/Vote";
 const BUTTON_CLASSES =
   "flex items-center gap-1 rounded-lg border px-2 py-1 disabled:cursor-not-allowed";
 const IDLE_CLASSES =
-  "border-zinc-200 enabled:hover:bg-zinc-100 dark:border-zinc-700 dark:enabled:hover:bg-zinc-800";
+  "border-line enabled:hover:bg-surface-hover";
 const SELECTED_CLASSES =
-  "border-zinc-950 font-semibold text-zinc-950 dark:border-zinc-50 dark:text-zinc-50";
+  "border-accent font-semibold text-fg";
 
 export function VoteButtons({ post }: { post: FeedPost }) {
   const { address, chainId } = useAccount();
@@ -66,7 +66,7 @@ export function VoteButtons({ post }: { post: FeedPost }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2 text-sm text-zinc-500">
+      <div className="flex gap-2 text-sm text-muted">
         <button
           type="button"
           disabled={!canVote}
@@ -90,7 +90,7 @@ export function VoteButtons({ post }: { post: FeedPost }) {
         {isBusy ? <span className="self-center text-xs">Vote en cours…</span> : null}
       </div>
       {error ? (
-        <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p>
+        <p className="text-sm text-danger">{getContractErrorMessage(error)}</p>
       ) : null}
     </div>
   );

@@ -10,7 +10,7 @@ export function SocBalanceLink() {
   return (
     <Link
       href="/wallet"
-      className="text-sm font-medium text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-50"
+      className="text-sm font-medium text-muted hover:text-fg"
     >
       Portefeuille{soc !== undefined ? ` · ${formatTokenAmount(soc, 18)} SOC` : ""}
     </Link>

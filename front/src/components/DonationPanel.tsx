@@ -22,8 +22,6 @@ import { formatBps } from "@/lib/bps";
 import { donationFee } from "@/lib/socPrice";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 
-const PANEL_CLASSES =
-  "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
 // 0,001 SOC, comme le formulaire de rachat : les montants restent lisibles.
 const MAX_SOC_DECIMALS = 3;
 
@@ -93,7 +91,7 @@ function DonateForm({ recipient, pseudo }: { recipient: Address; pseudo: string 
 
   if (!isRegistered) {
     return (
-      <p className="text-sm text-zinc-500">Inscris-toi pour faire un don à @{pseudo}.</p>
+      <p className="text-sm text-muted">Inscris-toi pour faire un don à @{pseudo}.</p>
     );
   }
 
@@ -109,7 +107,7 @@ function DonateForm({ recipient, pseudo }: { recipient: Address; pseudo: string 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
       {myDonations.data ? (
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted">
           Tu as déjà donné {formatTokenAmount(myDonations.data, 18)} SOC à @{pseudo}.
         </p>
       ) : null}
@@ -123,31 +121,31 @@ function DonateForm({ recipient, pseudo }: { recipient: Address; pseudo: string 
           value={amountText}
           onChange={(event) => setAmountText(event.target.value)}
           placeholder="100"
-          className="w-32 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+          className="w-32 rounded-lg border border-line bg-transparent px-3 py-2"
         />
         <span className="text-sm">SOC</span>
         <button
           type="submit"
           disabled={!canDonate}
-          className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950"
+          className="btn-primary"
         >
           {buttonLabel}
         </button>
       </div>
       {amount !== null && fee !== null && feeBps.data !== undefined ? (
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted">
           {formatBps(feeBps.data)} brûlés : @{pseudo} reçoit {formatTokenAmount(amount - fee, 18, MAX_SOC_DECIMALS)} SOC.
         </p>
       ) : null}
       {amountText.trim() !== "" && amount === null ? (
-        <p className="text-sm text-red-600">
+        <p className="text-sm text-danger">
           {hasTooManyDecimals(amountText, MAX_SOC_DECIMALS)
             ? `${MAX_SOC_DECIMALS} décimales maximum.`
             : "Montant invalide."}
         </p>
       ) : null}
       {isOverBalance ? (
-        <p className="text-sm text-red-600">
+        <p className="text-sm text-danger">
           Solde SOC insuffisant.{" "}
           <Link href="/wallet" className="underline">
             Acheter des SOC
@@ -155,9 +153,9 @@ function DonateForm({ recipient, pseudo }: { recipient: Address; pseudo: string 
         </p>
       ) : null}
       {receipt.isSuccess ? (
-        <p className="text-sm text-zinc-500">Merci, ton don a été envoyé à @{pseudo}.</p>
+        <p className="text-sm text-muted">Merci, ton don a été envoyé à @{pseudo}.</p>
       ) : null}
-      {error ? <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p> : null}
+      {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
     </form>
   );
 }
@@ -175,12 +173,12 @@ export function DonationPanel({
   const history = useDonationHistory(recipient);
 
   return (
-    <section className={`${PANEL_CLASSES} flex flex-col gap-3`}>
-      <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Dons</h2>
-      {history.isPending ? <p className="text-sm text-zinc-500">Chargement des dons…</p> : null}
+    <section className={`panel flex flex-col gap-3`}>
+      <h2 className="text-sm font-medium uppercase tracking-wide text-muted">Dons</h2>
+      {history.isPending ? <p className="text-sm text-muted">Chargement des dons…</p> : null}
       {history.data !== undefined ? <DonationHistory history={history.data} /> : null}
       {history.isError && history.data === undefined ? (
-        <p className="text-red-600">
+        <p className="text-danger">
           Impossible de lire les dons. {getReadErrorMessage(history.error)}
         </p>
       ) : null}

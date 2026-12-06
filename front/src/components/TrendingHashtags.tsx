@@ -10,16 +10,16 @@ function TrendingList() {
   const trends = useTrendingHashtags();
 
   if (trends.isPending) {
-    return <p className="text-zinc-500">Chargement des tendances…</p>;
+    return <p className="text-muted">Chargement des tendances…</p>;
   }
 
   if (trends.data === undefined) {
-    return <p className="text-red-600">{getReadErrorMessage(trends.error)}</p>;
+    return <p className="text-danger">{getReadErrorMessage(trends.error)}</p>;
   }
 
   if (trends.data.length === 0) {
     return (
-      <p className="text-zinc-500">Aucun hashtag ces {TRENDS_WINDOW_DAYS} derniers jours.</p>
+      <p className="text-muted">Aucun hashtag ces {TRENDS_WINDOW_DAYS} derniers jours.</p>
     );
   }
 
@@ -31,11 +31,11 @@ function TrendingList() {
           <li key={name}>
             <Link
               href={`/tag/${name}`}
-              className="flex items-baseline gap-3 rounded-xl border border-zinc-200 bg-white p-4 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+              className="flex items-baseline gap-3 rounded-xl border border-line bg-surface p-4 hover:bg-surface-hover"
             >
-              <span className="w-5 text-sm text-zinc-500">{index + 1}.</span>
-              <span className="font-semibold text-sky-600 dark:text-sky-400">#{name}</span>
-              <span className="text-sm text-zinc-500">
+              <span className="w-5 text-sm text-muted">{index + 1}.</span>
+              <span className="font-semibold text-accent">#{name}</span>
+              <span className="text-sm text-muted">
                 {count.toString()} post{count > 1n ? "s" : ""}
               </span>
             </Link>
@@ -50,8 +50,8 @@ export function TrendingHashtags() {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-semibold text-zinc-950 dark:text-zinc-50">Tendances</h1>
-        <p className="text-sm text-zinc-500">
+        <h1 className="text-2xl font-semibold text-fg">Tendances</h1>
+        <p className="text-sm text-muted">
           Les hashtags les plus utilisés ces {TRENDS_WINDOW_DAYS} derniers jours.
         </p>
       </div>

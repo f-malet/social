@@ -18,7 +18,7 @@ import { formatTokenAmount } from "@/lib/formatTokenAmount";
 import type { FeedPost } from "@/types/FeedPost";
 
 const BUTTON_CLASSES =
-  "flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 enabled:hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:enabled:hover:bg-zinc-800";
+  "flex items-center gap-1 rounded-lg border border-line px-2 py-1 enabled:hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40";
 
 type Step = "idle" | "signing" | "sending";
 
@@ -97,7 +97,7 @@ export function BoostButton({ post }: { post: FeedPost }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2 text-sm text-zinc-500">
+      <div className="flex gap-2 text-sm text-muted">
         <button
           type="button"
           disabled={!canBoost}
@@ -118,7 +118,7 @@ export function BoostButton({ post }: { post: FeedPost }) {
           </Link>
         ) : null}
       </div>
-      {error ? <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p> : null}
+      {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
     </div>
   );
 }

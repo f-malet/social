@@ -80,7 +80,7 @@ export function SendMessageForm({ recipient }: { recipient: Address }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
+      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"
     >
       <label htmlFor="message" className="sr-only">
         Ton message
@@ -91,22 +91,22 @@ export function SendMessageForm({ recipient }: { recipient: Address }) {
         onChange={(event) => setText(limitLength(event.target.value))}
         rows={3}
         placeholder="Ton message, chiffré de bout en bout"
-        className="resize-none rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+        className="resize-none rounded-lg border border-line bg-transparent px-3 py-2"
       />
       <div className="flex items-center justify-between">
-        <span className={isTooLong ? "text-sm text-red-600" : "text-sm text-zinc-500"}>
+        <span className={isTooLong ? "text-sm text-danger" : "text-sm text-muted"}>
           {length}/{MAX_MESSAGE_TEXT_LENGTH}
         </span>
         <button
           type="submit"
           disabled={!isValid || isBusy}
-          className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950"
+          className="btn-primary"
         >
           {isBusy ? "Envoi…" : "Envoyer"}
         </button>
       </div>
       {formError || error ? (
-        <p className="text-sm text-red-600">
+        <p className="text-sm text-danger">
           {formError ?? getContractErrorMessage(error as Error)}
         </p>
       ) : null}

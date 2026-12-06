@@ -10,20 +10,20 @@ function Thread({ id }: { id: bigint }) {
   const thread = usePostThread(id);
 
   if (thread.isPending) {
-    return <p className="text-zinc-500">Chargement du post…</p>;
+    return <p className="text-muted">Chargement du post…</p>;
   }
 
   if (thread.data === undefined) {
-    return <p className="text-red-600">{getReadErrorMessage(thread.error)}</p>;
+    return <p className="text-danger">{getReadErrorMessage(thread.error)}</p>;
   }
 
   if (thread.data === null) {
-    return <p className="text-zinc-500">Post introuvable.</p>;
+    return <p className="text-muted">Post introuvable.</p>;
   }
 
   const root = thread.data;
   if (root.hidden) {
-    return <p className="text-zinc-500">Ce post a été masqué.</p>;
+    return <p className="text-muted">Ce post a été masqué.</p>;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -38,7 +38,7 @@ function Thread({ id }: { id: bigint }) {
 export function PostThread({ id }: { id: string }) {
   // Un id d'URL qui n'est pas un entier positif ne mène à aucun post.
   if (!/^\d+$/.test(id)) {
-    return <p className="text-zinc-500">Post introuvable.</p>;
+    return <p className="text-muted">Post introuvable.</p>;
   }
   return <Thread id={BigInt(id)} />;
 }

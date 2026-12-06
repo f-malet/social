@@ -12,7 +12,7 @@ export function AdminLink() {
   return (
     <Link
       href="/admin"
-      className="text-sm font-medium text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-50"
+      className="text-sm font-medium text-muted hover:text-fg"
     >
       Admin
     </Link>

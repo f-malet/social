@@ -22,12 +22,12 @@ function ThreadMessages({ counterpart }: { counterpart: Address }) {
   const conversations = useConversations();
 
   if (conversations.isPending) {
-    return <p className="text-zinc-500">Déchiffrement de tes messages…</p>;
+    return <p className="text-muted">Déchiffrement de tes messages…</p>;
   }
 
   if (conversations.data === undefined) {
     return (
-      <p className="text-red-600">
+      <p className="text-danger">
         Impossible de lire tes messages. {getReadErrorMessage(conversations.error)}
       </p>
     );
@@ -38,7 +38,7 @@ function ThreadMessages({ counterpart }: { counterpart: Address }) {
   );
 
   if (!conversation) {
-    return <p className="text-zinc-500">Aucun message pour l&apos;instant, écris le premier !</p>;
+    return <p className="text-muted">Aucun message pour l&apos;instant, écris le premier !</p>;
   }
 
   return (
@@ -50,8 +50,8 @@ function ThreadMessages({ counterpart }: { counterpart: Address }) {
             key={message.id}
             className={`max-w-[80%] rounded-2xl px-3 py-2 ${
               message.isMine
-                ? "self-end bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950"
-                : "self-start bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
+                ? "self-end bg-accent text-on-accent"
+                : "self-start bg-surface-hover text-fg"
             }`}
           >
             {message.text === null ? (
@@ -77,24 +77,24 @@ export function ConversationThread({ counterpart }: { counterpart: Address }) {
     <div className="flex flex-col gap-4">
       <Link
         href="/messages"
-        className="self-start text-sm font-medium text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-50"
+        className="self-start text-sm font-medium text-muted hover:text-fg"
       >
         ← Conversations
       </Link>
-      <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
         <header className="flex flex-col gap-1">
           <div className="flex items-baseline gap-2">
             {pseudo ? (
               <Link
                 href={`/u/${pseudo}`}
-                className="font-semibold text-zinc-950 hover:underline dark:text-zinc-50"
+                className="font-semibold text-fg hover:underline"
               >
                 @{pseudo}
               </Link>
             ) : (
-              <span className="font-semibold text-zinc-950 dark:text-zinc-50">Inconnu</span>
+              <span className="font-semibold text-fg">Inconnu</span>
             )}
-            <span className="font-mono text-xs text-zinc-500" title={counterpart}>
+            <span className="font-mono text-xs text-muted" title={counterpart}>
               {shortAddress(counterpart)}
             </span>
           </div>

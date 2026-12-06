@@ -52,7 +52,7 @@ export function RedeemSocForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium text-zinc-950 dark:text-zinc-50">Revendre des SOC</h3>
+      <h3 className="text-sm font-medium text-fg">Revendre des SOC</h3>
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="redeem-amount" className="sr-only">
           Montant en SOC
@@ -63,42 +63,42 @@ export function RedeemSocForm() {
           value={amountText}
           onChange={(event) => setAmountText(event.target.value)}
           placeholder="900"
-          className="w-32 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+          className="w-32 rounded-lg border border-line bg-transparent px-3 py-2"
         />
         <span className="text-sm">SOC</span>
         <button
           type="button"
           disabled={redeemableBalance === 0n || isBusy}
           onClick={() => setAmountText(formatEther(redeemableBalance))}
-          className="rounded-lg border border-zinc-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-zinc-700"
+          className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-40"
         >
           Tout revendre
         </button>
         <button
           type="submit"
           disabled={!canRedeem}
-          className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950"
+          className="btn-primary"
         >
           {isPending ? "Envoi…" : receipt.isLoading ? "Confirmation…" : "Revendre"}
         </button>
       </div>
       {usdcAmount !== null ? (
-        <p className="text-sm text-zinc-500">= {formatTokenAmount(usdcAmount, USDC_DECIMALS)} USDC</p>
+        <p className="text-sm text-muted">= {formatTokenAmount(usdcAmount, USDC_DECIMALS)} USDC</p>
       ) : null}
       {amountText.trim() !== "" && amount === null ? (
-        <p className="text-sm text-red-600">
+        <p className="text-sm text-danger">
           {hasTooManyDecimals(amountText, MAX_SOC_DECIMALS)
             ? `${MAX_SOC_DECIMALS} décimales maximum.`
             : "Montant invalide."}
         </p>
       ) : null}
-      {isOverBalance ? <p className="text-sm text-red-600">Solde SOC insuffisant.</p> : null}
+      {isOverBalance ? <p className="text-sm text-danger">Solde SOC insuffisant.</p> : null}
       {receipt.isSuccess && receivedUsdc !== null ? (
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted">
           {formatTokenAmount(receivedUsdc, USDC_DECIMALS)} USDC reçus.
         </p>
       ) : null}
-      {error ? <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p> : null}
+      {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
     </form>
   );
 }

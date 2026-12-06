@@ -10,12 +10,6 @@ import { dmContract } from "@/config/dmContract";
 import { useMyPubKey } from "@/hooks/useMyPubKey";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 
-const PANEL_CLASSES =
-  "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
-
-const BUTTON_CLASSES =
-  "self-start rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950";
-
 // Affiche children seulement quand la clé publique est publiée et que les clés sont déverrouillées.
 export function ActivateMessaging({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -44,12 +38,12 @@ export function ActivateMessaging({ children }: { children: ReactNode }) {
   }
 
   if (published.isPending) {
-    return <p className={PANEL_CLASSES}>Lecture de ta clé publique…</p>;
+    return <p className="panel">Lecture de ta clé publique…</p>;
   }
 
   if (published.isError) {
     return (
-      <p className={`${PANEL_CLASSES} text-red-600`}>
+      <p className={`panel text-danger`}>
         Impossible de lire le contrat de messagerie. Est-il déployé ?
       </p>
     );
@@ -61,7 +55,7 @@ export function ActivateMessaging({ children }: { children: ReactNode }) {
     const error = publishError ?? unlockError;
 
     return (
-      <div className={`${PANEL_CLASSES} flex flex-col gap-3`}>
+      <div className={`panel flex flex-col gap-3`}>
         <p>
           Pour envoyer et recevoir des messages chiffrés, active ta messagerie.
           Ton wallet te demande d&apos;abord une signature gratuite, qui calcule
@@ -72,18 +66,18 @@ export function ActivateMessaging({ children }: { children: ReactNode }) {
           type="button"
           disabled={isUnlocking || isPublishing}
           onClick={() => activate()}
-          className={BUTTON_CLASSES}
+          className="self-start btn-primary"
         >
           {isUnlocking ? "Signature en attente…" : isPublishing ? "Publication…" : "Activer la messagerie"}
         </button>
-        {error && <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p>}
+        {error && <p className="text-sm text-danger">{getContractErrorMessage(error)}</p>}
       </div>
     );
   }
 
   if (!keys) {
     return (
-      <div className={`${PANEL_CLASSES} flex flex-col gap-3`}>
+      <div className={`panel flex flex-col gap-3`}>
         <p>
           Tes messages sont chiffrés. Signe le message de déverrouillage dans ton
           wallet pour les lire : la signature est gratuite et ne crée pas de
@@ -93,11 +87,11 @@ export function ActivateMessaging({ children }: { children: ReactNode }) {
           type="button"
           disabled={isUnlocking}
           onClick={() => unlock()}
-          className={BUTTON_CLASSES}
+          className="self-start btn-primary"
         >
           {isUnlocking ? "Signature en attente…" : "Déverrouiller ma messagerie"}
         </button>
-        {unlockError && <p className="text-sm text-red-600">{getContractErrorMessage(unlockError)}</p>}
+        {unlockError && <p className="text-sm text-danger">{getContractErrorMessage(unlockError)}</p>}
       </div>
     );
   }
@@ -105,7 +99,7 @@ export function ActivateMessaging({ children }: { children: ReactNode }) {
   // Ne jamais écraser une clé existante : les messages déjà reçus deviendraient illisibles.
   if (published.data.toLowerCase() !== bytesToHex(keys.publicKey).toLowerCase()) {
     return (
-      <p className={`${PANEL_CLASSES} text-amber-700 dark:text-amber-500`}>
+      <p className={`panel text-warning`}>
         La clé publiée pour ce compte ne correspond pas à celle générée par ta
         signature. Ton wallet ne produit sans doute pas toujours la même
         signature : la messagerie ne peut pas fonctionner avec lui.

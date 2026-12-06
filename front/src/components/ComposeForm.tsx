@@ -57,7 +57,7 @@ export function ComposeForm({ parentId }: { parentId?: bigint }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
+      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4"
     >
       <label htmlFor="content" className="sr-only">
         {parentId === undefined ? "Ton post" : "Ta réponse"}
@@ -68,27 +68,27 @@ export function ComposeForm({ parentId }: { parentId?: bigint }) {
         onChange={(event) => setContent(event.target.value)}
         rows={3}
         placeholder={parentId === undefined ? "Quoi de neuf sur la blockchain ?" : "Ta réponse…"}
-        className="resize-none rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+        className="resize-none rounded-lg border border-line bg-transparent px-3 py-2"
       />
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <span
             className={
-              length > MAX_POST_LENGTH ? "text-sm text-red-600" : "text-sm text-zinc-500"
+              length > MAX_POST_LENGTH ? "text-sm text-danger" : "text-sm text-muted"
             }
           >
             {length}/{MAX_POST_LENGTH}
           </span>
           {tags.hashtags.length > 0 ? (
             <span
-              className={tags.tooManyHashtags ? "text-sm text-red-600" : "text-sm text-zinc-500"}
+              className={tags.tooManyHashtags ? "text-sm text-danger" : "text-sm text-muted"}
             >
               {tags.hashtags.length}/{MAX_HASHTAGS_PER_POST} hashtags
             </span>
           ) : null}
           {tags.mentions.length > 0 ? (
             <span
-              className={tags.tooManyMentions ? "text-sm text-red-600" : "text-sm text-zinc-500"}
+              className={tags.tooManyMentions ? "text-sm text-danger" : "text-sm text-muted"}
             >
               {tags.mentions.length}/{MAX_MENTIONS_PER_POST} mentions
             </span>
@@ -97,28 +97,28 @@ export function ComposeForm({ parentId }: { parentId?: bigint }) {
         <button
           type="submit"
           disabled={!isValid || isBusy}
-          className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950"
+          className="btn-primary"
         >
           {isBusy ? "Publication…" : parentId === undefined ? "Publier" : "Répondre"}
         </button>
       </div>
       {tags.tooManyHashtags ? (
-        <p className="text-sm text-red-600">
+        <p className="text-sm text-danger">
           {MAX_HASHTAGS_PER_POST} hashtags au maximum par post.
         </p>
       ) : null}
       {tags.hashtagTooLong ? (
-        <p className="text-sm text-red-600">
+        <p className="text-sm text-danger">
           Un hashtag ne peut pas dépasser {MAX_HASHTAG_LENGTH} caractères.
         </p>
       ) : null}
       {tags.tooManyMentions ? (
-        <p className="text-sm text-red-600">
+        <p className="text-sm text-danger">
           {MAX_MENTIONS_PER_POST} mentions au maximum par post.
         </p>
       ) : null}
       {error ? (
-        <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p>
+        <p className="text-sm text-danger">{getContractErrorMessage(error)}</p>
       ) : null}
     </form>
   );

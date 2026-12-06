@@ -41,10 +41,10 @@ function DonationRow({ entry }: { entry: DonationEntry }) {
   return (
     <li className="flex items-start justify-between gap-3 py-2">
       <div className="flex flex-col">
-        <span className="text-sm text-zinc-700 dark:text-zinc-300">
+        <span className="text-sm text-muted">
           {isReceived ? <>Don de {who}</> : <>Don à {who}</>}
         </span>
-        <span className="text-xs text-zinc-500">
+        <span className="text-xs text-muted">
           {isReceived
             ? `Don de ${soc(entry.amount)}, ${soc(entry.fee)} brûlés`
             : `@${entry.counterpartyPseudo} a reçu ${soc(net)}, ${soc(entry.fee)} brûlés`}{" "}
@@ -53,7 +53,7 @@ function DonationRow({ entry }: { entry: DonationEntry }) {
       </div>
       <span
         className={`whitespace-nowrap font-semibold ${
-          isReceived ? "text-green-600 dark:text-green-500" : "text-red-600 dark:text-red-500"
+          isReceived ? "text-success" : "text-danger"
         }`}
       >
         {isReceived ? `+${soc(net)}` : `−${soc(entry.amount)}`}
@@ -67,7 +67,7 @@ export function DonationHistory({ history }: { history: History }) {
   const [visible, setVisible] = useState(PAGE_SIZE);
 
   if (history.entries.length === 0) {
-    return <p className="text-sm text-zinc-500">Aucun don reçu ni envoyé pour l&apos;instant.</p>;
+    return <p className="text-sm text-muted">Aucun don reçu ni envoyé pour l&apos;instant.</p>;
   }
 
   const filtered = history.entries.filter(
@@ -78,11 +78,11 @@ export function DonationHistory({ history }: { history: History }) {
     <div className="flex flex-col gap-2">
       <p className="text-sm">
         Reçu : {history.receivedCount} don{history.receivedCount > 1 ? "s" : ""},{" "}
-        <span className="font-semibold text-green-600 dark:text-green-500">
+        <span className="font-semibold text-success">
           +{soc(history.receivedNet)}
         </span>
         {" · "}Envoyé : {history.sentCount} don{history.sentCount > 1 ? "s" : ""},{" "}
-        <span className="font-semibold text-red-600 dark:text-red-500">
+        <span className="font-semibold text-danger">
           −{soc(history.sentGross)}
         </span>
       </p>
@@ -98,8 +98,8 @@ export function DonationHistory({ history }: { history: History }) {
             }}
             className={`rounded-full border px-3 py-1 text-sm ${
               filter === value
-                ? "border-zinc-950 font-semibold text-zinc-950 dark:border-zinc-50 dark:text-zinc-50"
-                : "border-zinc-200 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                ? "border-accent font-semibold text-fg"
+                : "border-line text-muted hover:bg-surface-hover"
             }`}
           >
             {label}
@@ -107,12 +107,12 @@ export function DonationHistory({ history }: { history: History }) {
         ))}
       </div>
       {filtered.length === 0 ? (
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted">
           {filter === "received" ? "Aucun don reçu." : "Aucun don envoyé."}
         </p>
       ) : (
         <>
-          <ul className="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
+          <ul className="flex flex-col divide-y divide-line">
             {filtered.slice(0, visible).map((entry) => (
               <DonationRow key={entry.key} entry={entry} />
             ))}
@@ -129,7 +129,7 @@ export function DonationHistory({ history }: { history: History }) {
           ) : null}
         </>
       )}
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted">
         Les dons sont publics, comme tout ce qui est sur la blockchain.
       </p>
     </div>

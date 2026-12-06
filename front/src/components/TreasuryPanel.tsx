@@ -11,10 +11,6 @@ import { formatTokenAmount } from "@/lib/formatTokenAmount";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { parseTokenAmount } from "@/lib/parseTokenAmount";
 
-const PANEL_CLASSES =
-  "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
-const INPUT_CLASSES =
-  "rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700";
 const USDC_DECIMALS = 6;
 
 function WithdrawForm({ surplus }: { surplus: bigint }) {
@@ -57,7 +53,7 @@ function WithdrawForm({ surplus }: { surplus: bigint }) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium text-zinc-950 dark:text-zinc-50">Retirer l&apos;excédent</h3>
+      <h3 className="text-sm font-medium text-fg">Retirer l&apos;excédent</h3>
       <label htmlFor="withdraw-recipient" className="text-sm">
         Adresse du destinataire
       </label>
@@ -66,10 +62,10 @@ function WithdrawForm({ surplus }: { surplus: bigint }) {
         value={recipient}
         onChange={(event) => setRecipient(event.target.value.trim())}
         placeholder="0x…"
-        className={`${INPUT_CLASSES} font-mono text-sm`}
+        className={`input font-mono text-sm`}
       />
       {recipient !== "" && !isRecipientValid ? (
-        <p className="text-sm text-red-600">Adresse invalide.</p>
+        <p className="text-sm text-danger">Adresse invalide.</p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="withdraw-amount" className="sr-only">
@@ -81,37 +77,37 @@ function WithdrawForm({ surplus }: { surplus: bigint }) {
           value={amountText}
           onChange={(event) => setAmountText(event.target.value)}
           placeholder="0.1"
-          className={`${INPUT_CLASSES} w-32`}
+          className={`input w-32`}
         />
         <span className="text-sm">USDC</span>
         <button
           type="button"
           disabled={surplus === 0n || isBusy}
           onClick={() => setAmountText(formatUnits(surplus, USDC_DECIMALS))}
-          className="rounded-lg border border-zinc-300 px-3 py-2 text-sm disabled:opacity-40 dark:border-zinc-700"
+          className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-40"
         >
           Tout retirer
         </button>
         <button
           type="submit"
           disabled={!canWithdraw}
-          className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950"
+          className="btn-primary"
         >
           {isPending ? "Envoi…" : receipt.isLoading ? "Confirmation…" : "Retirer"}
         </button>
       </div>
       {amountText.trim() !== "" && amount === null ? (
-        <p className="text-sm text-red-600">Montant invalide.</p>
+        <p className="text-sm text-danger">Montant invalide.</p>
       ) : null}
       {isOverSurplus ? (
-        <p className="text-sm text-red-600">Montant supérieur à l&apos;excédent.</p>
+        <p className="text-sm text-danger">Montant supérieur à l&apos;excédent.</p>
       ) : null}
       {receipt.isSuccess && withdrawn !== null ? (
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted">
           {formatTokenAmount(withdrawn, USDC_DECIMALS, USDC_DECIMALS)} USDC envoyés.
         </p>
       ) : null}
-      {error ? <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p> : null}
+      {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
     </form>
   );
 }
@@ -127,27 +123,27 @@ export function TreasuryPanel() {
   }
 
   return (
-    <section className={`${PANEL_CLASSES} flex flex-col gap-3`}>
-      <h2 className="text-sm font-medium uppercase tracking-wide text-zinc-500">Trésorerie</h2>
+    <section className={`panel flex flex-col gap-3`}>
+      <h2 className="text-sm font-medium uppercase tracking-wide text-muted">Trésorerie</h2>
       {isError || held === undefined || reserve === undefined || surplus === undefined ? (
-        <p className="text-red-600">Impossible de lire la trésorerie.</p>
+        <p className="text-danger">Impossible de lire la trésorerie.</p>
       ) : (
         <>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
             <dt>USDC détenus</dt>
-            <dd className="font-semibold text-zinc-950 dark:text-zinc-50">
+            <dd className="font-semibold text-fg">
               {formatTokenAmount(held, USDC_DECIMALS, USDC_DECIMALS)}
             </dd>
             <dt>Réserve</dt>
-            <dd className="font-semibold text-zinc-950 dark:text-zinc-50">
+            <dd className="font-semibold text-fg">
               {formatTokenAmount(reserve, USDC_DECIMALS, USDC_DECIMALS)}
             </dd>
             <dt>Excédent</dt>
-            <dd className="font-semibold text-zinc-950 dark:text-zinc-50">
+            <dd className="font-semibold text-fg">
               {formatTokenAmount(surplus, USDC_DECIMALS, USDC_DECIMALS)}
             </dd>
           </dl>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-muted">
             La réserve rembourse tous les SOC en circulation et n&apos;est jamais retirable.
             L&apos;excédent vient des SOC brûlés par les mises en avant.
           </p>

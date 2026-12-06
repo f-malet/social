@@ -17,26 +17,23 @@ import { PSEUDO_PATTERN } from "@/lib/pseudoRules";
 import { shortAddress } from "@/lib/shortAddress";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 
-const PANEL_CLASSES =
-  "rounded-xl border border-zinc-200 bg-white p-4 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400";
-
 type FeedQuery = ReturnType<typeof useAuthorPosts> | ReturnType<typeof useMentionPosts>;
 
 // Le rendu commun aux onglets Posts et Mentions : chargement, erreur, liste et « Voir plus ».
 function PostList({ posts, emptyText }: { posts: FeedQuery; emptyText: string }) {
 
   if (posts.isPending) {
-    return <p className="text-zinc-500">Chargement des posts…</p>;
+    return <p className="text-muted">Chargement des posts…</p>;
   }
 
   if (posts.data === undefined) {
-    return <p className="text-red-600">{getReadErrorMessage(posts.error)}</p>;
+    return <p className="text-danger">{getReadErrorMessage(posts.error)}</p>;
   }
 
   const items = dedupeFeedItems(posts.data.pages.flatMap((page) => page.items));
 
   if (items.length === 0 && !posts.hasNextPage) {
-    return <p className="text-zinc-500">{emptyText}</p>;
+    return <p className="text-muted">{emptyText}</p>;
   }
 
   return (
@@ -89,8 +86,8 @@ function TabButton({
       onClick={onClick}
       className={`rounded-lg px-3 py-1 text-sm font-medium ${
         isActive
-          ? "bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950"
-          : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          ? "bg-accent text-on-accent"
+          : "text-muted hover:bg-surface-hover"
       }`}
     >
       {children}
@@ -100,7 +97,7 @@ function TabButton({
 
 function NotFound() {
   return (
-    <p className={PANEL_CLASSES}>
+    <p className="panel">
       Profil introuvable.{" "}
       <Link href="/" className="font-medium underline">
         Retour à l&apos;accueil
@@ -134,14 +131,14 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
 
   if (owner.isError || author.isError) {
     return (
-      <p className={`${PANEL_CLASSES} text-red-600`}>
+      <p className={`panel text-danger`}>
         {getReadErrorMessage(owner.error ?? author.error)}
       </p>
     );
   }
 
   if (owner.isPending) {
-    return <p className={PANEL_CLASSES}>Chargement du profil…</p>;
+    return <p className="panel">Chargement du profil…</p>;
   }
 
   if (!ownerAddress) {
@@ -149,7 +146,7 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
   }
 
   if (author.isPending) {
-    return <p className={PANEL_CLASSES}>Chargement du profil…</p>;
+    return <p className="panel">Chargement du profil…</p>;
   }
 
   const [currentPseudo, , nbPosts] = author.data;
@@ -157,12 +154,12 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className={`${PANEL_CLASSES} flex flex-wrap items-center justify-between gap-3`}>
+      <section className={`panel flex flex-wrap items-center justify-between gap-3`}>
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold text-zinc-950 dark:text-zinc-50">
+          <h1 className="text-xl font-semibold text-fg">
             @{currentPseudo}
           </h1>
-          <p className="flex items-baseline gap-2 text-sm text-zinc-500">
+          <p className="flex items-baseline gap-2 text-sm text-muted">
             <span className="font-mono" title={ownerAddress}>
               {shortAddress(ownerAddress)}
             </span>
@@ -174,7 +171,7 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
         {address && !isMe ? (
           <Link
             href={`/messages?to=${ownerAddress}`}
-            className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white dark:bg-zinc-50 dark:text-zinc-950"
+            className="btn-primary"
           >
             Envoyer un message
           </Link>

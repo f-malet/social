@@ -7,7 +7,7 @@ export function RefreshErrorNotice({ error }: { error: Error | null }) {
     return null;
   }
   return (
-    <p className="text-xs text-zinc-500" title={getReadErrorMessage(error)}>
+    <p className="text-xs text-muted" title={getReadErrorMessage(error)}>
       Mise à jour impossible pour l&apos;instant, nouvel essai dans une minute.
     </p>
   );

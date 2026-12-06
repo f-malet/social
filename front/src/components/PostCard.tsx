@@ -33,24 +33,24 @@ export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?
 
   return (
     <div className="flex flex-col gap-3">
-      <article className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <article className="rounded-xl border border-line bg-surface p-4">
         <header className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2">
             <Link
               href={`/u/${post.pseudo}`}
-              className="font-semibold text-zinc-950 hover:underline dark:text-zinc-50"
+              className="font-semibold text-fg hover:underline"
             >
               @{post.pseudo}
             </Link>
             <span
-              className="font-mono text-xs text-zinc-500"
+              className="font-mono text-xs text-muted"
               title={post.author}
             >
               {shortAddress(post.author)}
             </span>
             <MessageAuthorLink author={post.author} pseudo={post.pseudo} />
           </div>
-          <div className="flex items-baseline gap-2 text-xs text-zinc-500">
+          <div className="flex items-baseline gap-2 text-xs text-muted">
             <Link href={`/post/${post.id}`} className="hover:underline">
               #{post.id.toString()}
             </Link>
@@ -59,7 +59,7 @@ export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?
         </header>
 
         {post.isReply ? (
-          <p className="mt-2 text-sm text-zinc-500">
+          <p className="mt-2 text-sm text-muted">
             En réponse à{" "}
             <Link href={`/post/${post.parentId}`} className="font-medium hover:underline">
               @{post.parentPseudo}
@@ -67,7 +67,7 @@ export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?
           </p>
         ) : null}
 
-        <p className="mt-3 whitespace-pre-wrap break-words text-zinc-800 dark:text-zinc-200">
+        <p className="mt-3 whitespace-pre-wrap break-words text-fg">
           <PostContent content={post.content} />
         </p>
 
@@ -82,8 +82,8 @@ export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?
               title={post.isReply ? "Voir la conversation" : "Voir les réponses et répondre"}
               className={`flex items-center gap-1 rounded-lg border px-2 py-1 ${
                 showReplies
-                  ? "border-zinc-950 font-semibold text-zinc-950 dark:border-zinc-50 dark:text-zinc-50"
-                  : "border-zinc-200 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                  ? "border-accent font-semibold text-fg"
+                  : "border-line hover:bg-surface-hover"
               }`}
             >
               💬{post.isReply ? null : <span>{post.nbReplies.toString()}</span>}

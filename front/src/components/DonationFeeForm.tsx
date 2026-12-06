@@ -32,9 +32,9 @@ export function DonationFeeForm() {
   if (feeBps.data === undefined || maxBps.data === undefined || owner.data === undefined) {
     const readError = feeBps.error ?? maxBps.error ?? owner.error;
     return readError ? (
-      <p className="text-sm text-red-600">{getReadErrorMessage(readError)}</p>
+      <p className="text-sm text-danger">{getReadErrorMessage(readError)}</p>
     ) : (
-      <p className="text-sm text-zinc-500">Chargement de la commission…</p>
+      <p className="text-sm text-muted">Chargement de la commission…</p>
     );
   }
 
@@ -63,8 +63,8 @@ export function DonationFeeForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <h2 className="font-medium text-zinc-950 dark:text-zinc-50">Commission des dons</h2>
-      <p className="text-sm text-zinc-500">
+      <h2 className="font-medium text-fg">Commission des dons</h2>
+      <p className="text-sm text-muted">
         Actuellement <span className="font-semibold">{formatBps(feeBps.data)}</span> de chaque don
         sont brûlés au profit de la trésorerie. Le changement ne vaut que pour les dons suivants.
       </p>
@@ -80,31 +80,31 @@ export function DonationFeeForm() {
               value={percentText}
               onChange={(event) => setPercentText(event.target.value)}
               placeholder={`De 0 à ${formatBps(maxBps.data)}`}
-              className="w-40 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+              className="w-40 rounded-lg border border-line bg-transparent px-3 py-2"
             />
-            <span className="text-zinc-500">%</span>
+            <span className="text-muted">%</span>
             <button
               type="submit"
               disabled={!canSave}
-              className="rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950"
+              className="btn-primary"
             >
               {isBusy ? "Enregistrement…" : "Enregistrer"}
             </button>
           </div>
           {percentText.trim() !== "" && newBps === null ? (
-            <p className="text-sm text-red-600">
+            <p className="text-sm text-danger">
               Un pourcentage, avec au plus 2 décimales (par exemple 5 ou 7,5).
             </p>
           ) : null}
           {isOverMax ? (
-            <p className="text-sm text-red-600">
+            <p className="text-sm text-danger">
               La commission ne peut pas dépasser {formatBps(maxBps.data)}.
             </p>
           ) : null}
-          {error ? <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p> : null}
+          {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
         </>
       ) : (
-        <p className="text-sm text-zinc-500">Seul le propriétaire du contrat Donations peut la changer.</p>
+        <p className="text-sm text-muted">Seul le propriétaire du contrat Donations peut la changer.</p>
       )}
     </form>
   );

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { splitContent } from "@/lib/tags";
 
-const TAG_CLASSES = "font-medium text-sky-600 hover:underline dark:text-sky-400";
+const TAG_CLASSES = "font-medium text-accent hover:underline";
 
 // Le texte d'un post, avec les hashtags et les mentions en liens. Le lien garde la casse écrite mais
 // vise le nom normalisé : #Web3 mène à /tag/web3, @Alice à /u/alice. Un @pseudo libre mène à

@@ -13,10 +13,6 @@ import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 import { ONE_SOC } from "@/lib/socPrice";
 
-const INPUT_CLASSES =
-  "w-32 rounded-lg border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700";
-const BUTTON_CLASSES =
-  "rounded-lg bg-zinc-950 px-4 py-2 font-medium text-white disabled:opacity-40 dark:bg-zinc-50 dark:text-zinc-950";
 const ONE_HOUR = 3600n;
 
 // Un nombre entier positif, sinon null.
@@ -77,7 +73,7 @@ function SettingForm({ setting }: { setting: Setting }) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={setting.id} className="w-20 text-sm text-zinc-500">
+        <label htmlFor={setting.id} className="w-20 text-sm text-muted">
           {setting.label}
         </label>
         <input
@@ -86,22 +82,22 @@ function SettingForm({ setting }: { setting: Setting }) {
           value={text}
           onChange={(event) => setText(event.target.value)}
           placeholder={`${setting.min / setting.scale} à ${setting.max / setting.scale}`}
-          className={INPUT_CLASSES}
+          className="w-32 input"
         />
-        <span className="text-sm text-zinc-500">{setting.unit}</span>
-        <button type="submit" disabled={!canSave} className={BUTTON_CLASSES}>
+        <span className="text-sm text-muted">{setting.unit}</span>
+        <button type="submit" disabled={!canSave} className="btn-primary">
           {isBusy ? "Enregistrement…" : "Enregistrer"}
         </button>
       </div>
       {text.trim() !== "" && typed === null ? (
-        <p className="text-sm text-red-600">Un nombre entier.</p>
+        <p className="text-sm text-danger">Un nombre entier.</p>
       ) : null}
       {isOutOfRange ? (
-        <p className="text-sm text-red-600">
+        <p className="text-sm text-danger">
           Entre {setting.format(setting.min)} et {setting.format(setting.max)}.
         </p>
       ) : null}
-      {error ? <p className="text-sm text-red-600">{getContractErrorMessage(error)}</p> : null}
+      {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
     </form>
   );
 }
@@ -125,9 +121,9 @@ export function BoostSettingsForm() {
   if (price === undefined || duration === undefined || bounds.data === undefined) {
     const readError = settingsError ?? bounds.error;
     return readError ? (
-      <p className="text-sm text-red-600">{getReadErrorMessage(readError)}</p>
+      <p className="text-sm text-danger">{getReadErrorMessage(readError)}</p>
     ) : (
-      <p className="text-sm text-zinc-500">Chargement des mises en avant…</p>
+      <p className="text-sm text-muted">Chargement des mises en avant…</p>
     );
   }
 
@@ -137,8 +133,8 @@ export function BoostSettingsForm() {
 
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="font-medium text-zinc-950 dark:text-zinc-50">Mises en avant</h2>
-      <p className="text-sm text-zinc-500">
+      <h2 className="font-medium text-fg">Mises en avant</h2>
+      <p className="text-sm text-muted">
         Actuellement <span className="font-semibold">{formatSoc(price)}</span> brûlés pour{" "}
         <span className="font-semibold">{formatDuration(duration)}</span> en tête du fil. Le
         changement ne vaut que pour les mises en avant suivantes.
@@ -173,7 +169,7 @@ export function BoostSettingsForm() {
           />
         </>
       ) : (
-        <p className="text-sm text-zinc-500">Seul le propriétaire du contrat Boosts peut les changer.</p>
+        <p className="text-sm text-muted">Seul le propriétaire du contrat Boosts peut les changer.</p>
       )}
     </div>
   );

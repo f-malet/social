@@ -19,25 +19,25 @@ export function Feed() {
     (myReposts.data === undefined ? myReposts.error : null);
 
   if (feed.isPending) {
-    return <p className="text-zinc-500">Chargement des posts…</p>;
+    return <p className="text-muted">Chargement des posts…</p>;
   }
 
   // Sans données du tout, l'erreur prend la place du fil ; sinon on garde les posts déjà lus.
   if (feed.data === undefined) {
-    return <p className="text-red-600">{getReadErrorMessage(feed.error)}</p>;
+    return <p className="text-danger">{getReadErrorMessage(feed.error)}</p>;
   }
 
   const items = dedupeFeedItems(feed.data.pages.flatMap((page) => page.items));
 
   if (items.length === 0 && !feed.hasNextPage) {
-    return <p className="text-zinc-500">Aucun post pour l&apos;instant.</p>;
+    return <p className="text-muted">Aucun post pour l&apos;instant.</p>;
   }
 
   return (
     <div className="flex flex-col gap-3">
       <RefreshErrorNotice error={feed.isFetchNextPageError ? null : feed.error} />
       {myActivityError ? (
-        <p className="text-red-600">
+        <p className="text-danger">
           Impossible de lire tes votes et retweets. {getReadErrorMessage(myActivityError)}
         </p>
       ) : null}
