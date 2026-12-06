@@ -4,6 +4,9 @@ import { anyValue } from "@nomicfoundation/hardhat-ethers-chai-matchers/withArgs
 
 const { ethers, networkHelpers } = await network.create();
 
+// Un vrai CID IPFS v1 (base32) : la forme attendue par setAvatar.
+const AVATAR_CID = "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku";
+
 async function deployFixture() {
   const [owner, alice, bob, carol] = await ethers.getSigners();
   const social = await ethers.deployContract("Social");
@@ -167,6 +170,96 @@ describe("Social", function () {
           .to.emit(social, "AuthorRegistered")
           .withArgs(alice.address, "Alice");
       });
+    });
+  });
+
+  describe("setAvatar", function () {
+    describe("checks", function () {
+      it("Should revert when the caller is not registered", async function () {
+        const { social, bob } = await networkHelpers.loadFixture(aliceFixture);
+
+        await expect(social.connect(bob).setAvatar(AVATAR_CID))
+          .to.be.revertedWithCustomError(social, "NotRegistered")
+          .withArgs(bob.address);
+      });
+
+      it("Should revert when the CID is longer than 100 characters", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+        const cid = "a".repeat(101);
+
+        await expect(social.connect(alice).setAvatar(cid))
+          .to.be.revertedWithCustomError(social, "InvalidAvatarCid")
+          .withArgs(cid);
+      });
+
+      it("Should revert when the CID contains anything but letters and digits", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+        const invalidCids = ["../evil", "ipfs://bafy", "bafy abc", "bafy?x=1", "bafyé"];
+
+        for (const cid of invalidCids) {
+          await expect(social.connect(alice).setAvatar(cid))
+            .to.be.revertedWithCustomError(social, "InvalidAvatarCid")
+            .withArgs(cid);
+        }
+      });
+
+      it("Should accept a CID of 100 characters", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+        const cid = "a".repeat(100);
+
+        await social.connect(alice).setAvatar(cid);
+
+        expect(await social.avatars(alice.address)).to.equal(cid);
+      });
+    });
+
+    describe("effects", function () {
+      it("Should store the CID of the caller", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        await social.connect(alice).setAvatar(AVATAR_CID);
+
+        expect(await social.avatars(alice.address)).to.equal(AVATAR_CID);
+      });
+
+      it("Should replace the previous CID", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+        await social.connect(alice).setAvatar(AVATAR_CID);
+
+        await social.connect(alice).setAvatar("bafynew");
+
+        expect(await social.avatars(alice.address)).to.equal("bafynew");
+      });
+
+      it("Should remove the avatar with an empty CID", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+        await social.connect(alice).setAvatar(AVATAR_CID);
+
+        await social.connect(alice).setAvatar("");
+
+        expect(await social.avatars(alice.address)).to.equal("");
+      });
+
+      it("Should emit AvatarChanged with the author and the CID", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(aliceFixture);
+
+        await expect(social.connect(alice).setAvatar(AVATAR_CID))
+          .to.emit(social, "AvatarChanged")
+          .withArgs(alice.address, AVATAR_CID);
+      });
+    });
+  });
+
+  describe("getAvatars", function () {
+    it("Should return the CIDs in the order of the addresses, empty without avatar", async function () {
+      const { social, alice, bob, carol } = await networkHelpers.loadFixture(authorsFixture);
+      await social.connect(bob).setAvatar(AVATAR_CID);
+
+      expect(await social.getAvatars([bob.address, alice.address, carol.address])).to.deep.equal([
+        AVATAR_CID,
+        "",
+        "",
+      ]);
     });
   });
 

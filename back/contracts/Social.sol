@@ -26,6 +26,7 @@ error TooManyReplies(uint id);
 error TooManyHashtags(uint count);
 error TooManyMentions(uint count);
 error HashtagTooLong(uint length);
+error InvalidAvatarCid(string cid);
 
 uint constant MAX_PSEUDO_LENGTH = 12;
 uint constant MAX_POST_BYTES = 640;
@@ -33,6 +34,8 @@ uint constant MAX_HASHTAGS_PER_POST = 5;
 uint constant MAX_HASHTAG_LENGTH = 32;
 uint constant MAX_MENTIONS_PER_POST = 3;
 uint constant MAX_REPLIES_PER_POST = type(uint16).max;
+// Un CID IPFS fait 46 (v0) à 59 (v1 base32) caractères : 100 laisse de la marge.
+uint constant MAX_AVATAR_CID_LENGTH = 100;
 
 event PostCreated(uint indexed id, address indexed author, string content, uint timestamp);
 event AuthorRegistered(address indexed author, string pseudo);
@@ -43,6 +46,7 @@ event PostReposted(uint indexed id, address indexed reposter, uint timestamp);
 event AdminPromoted(address indexed admin, address indexed by);
 event AdminRevoked(address indexed admin, address indexed by);
 event Mentioned(uint indexed postId, address indexed user);
+event AvatarChanged(address indexed author, string cid);
 
 // Une réponse est un post comme les autres, rattaché à un post autonome (un seul niveau).
 struct Post {
@@ -83,6 +87,9 @@ contract Social is Ownable {
   // Tous les hashtags déjà utilisés, dans l'ordre de création : un mapping ne liste pas ses clés.
   string[] hashtags;
   mapping(uint => uint[]) replies;
+  // CID IPFS de la photo de profil (vide : pas de photo). À part de Author, pour ne pas changer ce que
+  // renvoie authors(), lu partout dans le front.
+  mapping(address => string) public avatars;
 
   modifier onlyRegistered() {
     if (!authors[msg.sender].exists) {
@@ -110,6 +117,35 @@ contract Social is Ownable {
     authors[msg.sender].pseudo = pseudo;
     authors[msg.sender].exists = true;
     emit AuthorRegistered(msg.sender, pseudo);
+  }
+
+  // Le fichier est déposé sur IPFS par le front (via sa route API) ; le contrat ne garde que son CID.
+  // Seuls lettres et chiffres sont acceptés, comme dans un CID : le front colle le CID dans l'adresse
+  // d'une passerelle IPFS, un « CID » comme ../autre ne peut donc pas viser autre chose.
+  function setAvatar(string calldata cid) external onlyRegistered {
+    bytes calldata raw = bytes(cid);
+    if (raw.length > MAX_AVATAR_CID_LENGTH) {
+      revert InvalidAvatarCid(cid);
+    }
+    for (uint i = 0; i < raw.length; i++) {
+      bytes1 char = raw[i];
+      bool isDigit = char >= "0" && char <= "9";
+      bool isLetter = (char >= "a" && char <= "z") || (char >= "A" && char <= "Z");
+      if (!isDigit && !isLetter) {
+        revert InvalidAvatarCid(cid);
+      }
+    }
+    avatars[msg.sender] = cid;
+    emit AvatarChanged(msg.sender, cid);
+  }
+
+  // Les photos de plusieurs auteurs en un seul appel (un fil entier), dans l'ordre des adresses.
+  function getAvatars(address[] calldata users) external view returns (string[] memory) {
+    string[] memory result = new string[](users.length);
+    for (uint i = 0; i < users.length; i++) {
+      result[i] = avatars[users[i]];
+    }
+    return result;
   }
 
   function promoteAdmin(address user) external onlyOwner {
