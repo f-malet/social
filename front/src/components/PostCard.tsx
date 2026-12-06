@@ -48,14 +48,13 @@ export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?
               {shortAddress(post.author)}
             </span>
             <span className="text-xs text-muted">·</span>
-            <Link
-              href={`/post/${post.id}`}
-              title={`Post #${post.id}`}
-              className="text-xs text-muted hover:underline"
-            >
+            <Link href={`/post/${post.id}`} className="text-xs text-muted hover:underline">
               <time>{formatDate(post.timestamp)}</time>
             </Link>
-            <span className="ml-auto">
+            <span className="ml-auto flex items-center gap-1">
+              <Link href={`/post/${post.id}`} className="text-xs text-muted hover:underline">
+                #{post.id.toString()}
+              </Link>
               <MessageAuthorLink author={post.author} pseudo={post.pseudo} />
             </span>
           </header>
