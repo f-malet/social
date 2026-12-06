@@ -430,13 +430,13 @@ Un seul contrat est à la fois le token et sa réserve. ERC-20 OpenZeppelin v5 :
 
 ### Contrat `Boosts` (mise en avant d'un tweet)
 
-On brûle des SOC pour afficher un tweet en haut du fil pendant une durée donnée. Le prix et la durée sont réglables par l'owner (`Ownable`, le déployeur), dans des bornes fixes.
+On brûle des SOC pour afficher un tweet en haut du fil pendant une durée donnée. Le prix et la durée sont réglables par l'owner (`Ownable`, le déployeur), dans des bornes fixes. **3 tweets au plus sont en avant en même temps** : un boost payé est toujours affiché.
 
 | Constante | Valeur |
 |---|---|
 | `MIN_BOOST_PRICE` / `MAX_BOOST_PRICE` | 100 SOC / 5 000 SOC |
 | `MIN_BOOST_DURATION` / `MAX_BOOST_DURATION` | 12 h / 7 jours |
-| `MAX_SCAN` | 100 : entrées examinées au plus par `getActiveBoosts` |
+| `MAX_ACTIVE_BOOSTS` | 3 : places en tête du fil |
 
 | Élément | Contenu |
 |---|---|
@@ -444,13 +444,14 @@ On brûle des SOC pour afficher un tweet en haut du fil pendant une durée donn�
 | `boostPrice` | Prix d'une mise en avant, 100 SOC (0,10 USDC) au déploiement |
 | `boostDuration` | Durée d'une mise en avant, 24 h au déploiement |
 | `boostedUntil` | `postId → timestamp` (public) : fin de la mise en avant |
-| `boosts` | Tableau de `Boost { uint64 postId; uint64 until }` (un seul slot par entrée) : une entrée par mise en avant, jamais supprimée |
+| `slots` | Tableau fixe de 3 `Boost { uint64 postId; uint64 until }` (un slot de storage chacun) : les places en tête du fil |
 
 | Fonction | Accès | Description |
 |---|---|---|
 | `boost(postId)` | Inscrit sur Social | Brûle `boostPrice` SOC de l'appelant (`burnFrom`, après `approve`) et prolonge la mise en avant |
 | `boostWithPermit(postId, deadline, v, r, s)` | Inscrit sur Social | Même chose avec une signature `permit` du SOC : une seule transaction (`permit` dans un `try/catch`, contre le front-running) |
-| `getActiveBoosts(max)` | Lecture | Les mises en avant encore actives, de la plus récente à la plus ancienne, `max` au plus |
+| `getActiveBoosts()` | Lecture | Les tweets en avant (3 au plus), sans les expirés ni les masqués, celui qui finit le plus tard d'abord |
+| `nextFreeSlotAt()` | Lecture | 0 si une place est libre, sinon la date où la première se libère |
 | `setBoostPrice(price)` | Owner | Change le prix, entre 100 et 5 000 SOC |
 | `setBoostDuration(duration)` | Owner | Change la durée, entre 12 h et 7 jours |
 
@@ -458,20 +459,19 @@ On brûle des SOC pour afficher un tweet en haut du fil pendant une durée donn�
 - Le tweet doit exister et ne pas être masqué. On peut mettre en avant le tweet de quelqu'un d'autre, ou le sien.
 - **100 % des SOC sont brûlés, rien ne va à l'auteur du tweet.** L'USDC qui les garantissait devient de l'excédent : c'est le revenu de la trésorerie.
 - `boostedUntil = max(maintenant, boostedUntil) + boostDuration` : remettre en avant un tweet déjà en avant prolonge sa durée.
-- Ordre checks-effects-interactions : `boostedUntil`, la nouvelle entrée de `boosts` et l'event sont écrits avant `burnFrom`. Sans autorisation ou sans assez de SOC, `burnFrom` revert et tout est annulé.
+- **Places limitées** : un tweet déjà en avant garde sa place et peut toujours être prolongé. Sinon il prend la première place libre ; une place est libre quand sa mise en avant a expiré ou que son tweet a été masqué. Si les 3 places sont prises, `BoostSlotsFull(availableAt)` donne la date où la première se libère, et rien n'est prélevé.
+- Ordre checks-effects-interactions : `boostedUntil`, la place et l'event sont écrits avant `burnFrom`. Sans autorisation ou sans assez de SOC, `burnFrom` revert et tout est annulé.
 
 **Réglages de l'owner**
 - Les bornes protègent d'une erreur de saisie : un prix sous 100 SOC rendrait le spam de mises en avant trop bon marché, une durée sous 12 h n'aurait pas d'intérêt.
 - Pas d'effet rétroactif : la fin d'une mise en avant est calculée et enregistrée au moment du boost. Changer la durée ne touche pas les mises en avant en cours.
 - L'utilisateur ne paie jamais plus que prévu : le `permit` qu'il signe porte sur le prix affiché. Si l'owner change le prix entre la signature et la transaction, la signature ne correspond plus, `burnFrom` échoue faute d'autorisation et rien n'est prélevé ; il suffit de recommencer. Avec `boost`, c'est le montant de son `approve` qui fixe la limite.
-- Piste écartée pour l'instant : des mises en avant aux enchères (plus on brûle, plus on passe devant).
+- Piste écartée pour l'instant : des mises en avant aux enchères (plus on brûle, plus on passe devant), qui remplaceraient le « premier arrivé, premier servi » des 3 places.
 
 **Lecture des mises en avant actives**
-- Un `mapping` ne se parcourt pas : le tableau `boosts` permet à `getActiveBoosts` de lister les tweets en avant, sans que le front ait à lire les events.
-- Parcours depuis la fin du tableau (les plus récentes). Une entrée est gardée si elle n'a pas expiré (`until > block.timestamp`) et si c'est la dernière de son tweet (`until == boostedUntil[postId]`) : un tweet prolongé n'apparaît qu'une fois.
-- La boucle s'arrête à `max` résultats ou après `MAX_SCAN` entrées : son coût ne grandit pas avec l'historique. Si plus de 100 mises en avant ont eu lieu depuis, une mise en avant plus ancienne mais encore active n'est plus vue ; sans importance pour afficher les 3 premières.
-- Un tweet masqué après sa mise en avant reste listé : le front, qui lit chaque tweet dans `Social`, l'écarte.
-- Gas mesuré (prix et durée lus en storage) : `boost` ~113 000 pour un tweet pas encore en avant, ~96 000 pour une prolongation (~135 000 pour la toute première entrée du tableau), `boostWithPermit` ~60 000 de plus pour le `permit`.
+- Un `mapping` ne se parcourt pas : le tableau fixe `slots` permet à `getActiveBoosts` de lister les tweets en avant, sans que le front ait à lire les events. Avec 3 places, chaque boucle fait 3 tours : le coût ne grandit jamais avec l'historique (l'ancienne version gardait toutes les mises en avant et bornait la recherche à 100 entrées).
+- Une place compte si sa mise en avant n'a pas expiré (`until > block.timestamp`) et si son tweet n'est pas masqué (`Social.isPostHidden`). Tri par insertion sur la fin, la plus lointaine d'abord.
+- Gas mesuré dans les tests : `boost` de ~78 000 à ~127 000 selon les places déjà occupées (~118 000 en médiane), `boostWithPermit` ~140 000 en moyenne, `permit` compris.
 
 **Événements** : `PostBoosted(postId indexed, by indexed, until)`, `BoostPriceChanged(oldPrice, newPrice)`, `BoostDurationChanged(oldDuration, newDuration)`.
 
@@ -494,7 +494,7 @@ Les adresses de l'USDC (le mock en local, celui de Circle ailleurs), de `SocialT
 
 - **Header** : solde en SOC.
 - **Page portefeuille** : soldes USDC et SOC, achat (montant en USDC, équivalent en SOC affiché, via `permit`) et rachat (montant en SOC, équivalent en USDC affiché).
-- **Fil** : les tweets renvoyés par `getActiveBoosts(3)` (contenu lu dans `Social`, tweets masqués écartés) s'affichent en tête avec un badge « Mis en avant ». Sur chaque tweet, un bouton 🚀 via `permit` : une signature, puis une transaction. Le prix et la durée affichés sont lus dans `Boosts` (`useBoostSettings`).
+- **Fil** : les tweets renvoyés par `getActiveBoosts()` (contenu lu dans `Social`) s'affichent en tête avec un badge « Mis en avant » et un fond teinté. Au clic sur 🚀, avant toute signature, le front lit `nextFreeSlotAt` et `boostedUntil` : si les 3 places sont prises et que le tweet n'est pas déjà en avant, il refuse et donne la date où une place se libère (« réessaie plus tard » s'il ne la connaît pas). Sur chaque tweet, un bouton 🚀 via `permit` : une signature, puis une transaction. Le prix et la durée affichés sont lus dans `Boosts` (`useBoostSettings`).
 - **Administration** (`/admin`, owner seulement) : bloc « Mises en avant » qui affiche le prix et la durée, avec un champ et un bouton pour chacun (prix en SOC entiers, durée en heures entières), bornes vérifiées avant l'envoi.
 - **Trésorerie** (owner seulement) : réserve, excédent et formulaire de retrait.
 
