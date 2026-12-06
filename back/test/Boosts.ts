@@ -8,6 +8,10 @@ const ONE_USDC = 1_000_000n;
 const ONE_SOC = 10n ** 18n;
 const BOOST_PRICE = 100n * ONE_SOC;
 const BOOST_DURATION = 24n * 3600n;
+const MIN_PRICE = 100n * ONE_SOC;
+const MAX_PRICE = 5_000n * ONE_SOC;
+const MIN_DURATION = 12n * 3600n;
+const MAX_DURATION = 7n * 24n * 3600n;
 
 async function deployFixture() {
   const [owner, alice, bob, carol] = await ethers.getSigners();
@@ -54,9 +58,24 @@ describe("Boosts", function () {
     it("Should cost 100 SOC for 24 hours and scan at most 100 entries", async function () {
       const { boosts } = await networkHelpers.loadFixture(deployFixture);
 
-      expect(await boosts.BOOST_PRICE()).to.equal(BOOST_PRICE);
-      expect(await boosts.BOOST_DURATION()).to.equal(BOOST_DURATION);
+      expect(await boosts.boostPrice()).to.equal(BOOST_PRICE);
+      expect(await boosts.boostDuration()).to.equal(BOOST_DURATION);
       expect(await boosts.MAX_SCAN()).to.equal(100n);
+    });
+
+    it("Should make the deployer the owner", async function () {
+      const { boosts, owner } = await networkHelpers.loadFixture(deployFixture);
+
+      expect(await boosts.owner()).to.equal(owner.address);
+    });
+
+    it("Should bound the price between 100 and 5 000 SOC and the duration between 12 hours and 7 days", async function () {
+      const { boosts } = await networkHelpers.loadFixture(deployFixture);
+
+      expect(await boosts.MIN_BOOST_PRICE()).to.equal(MIN_PRICE);
+      expect(await boosts.MAX_BOOST_PRICE()).to.equal(MAX_PRICE);
+      expect(await boosts.MIN_BOOST_DURATION()).to.equal(MIN_DURATION);
+      expect(await boosts.MAX_BOOST_DURATION()).to.equal(MAX_DURATION);
     });
   });
 
@@ -300,6 +319,139 @@ describe("Boosts", function () {
       const active = await boosts.getActiveBoosts(3);
 
       expect(active.map((entry) => entry.postId)).to.deep.equal([1n]);
+    });
+  });
+
+  describe("setBoostPrice", function () {
+    describe("checks", function () {
+      it("Should revert when the caller is not the owner", async function () {
+        const { boosts, alice } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(boosts.connect(alice).setBoostPrice(MAX_PRICE))
+          .to.be.revertedWithCustomError(boosts, "OwnableUnauthorizedAccount")
+          .withArgs(alice.address);
+      });
+
+      it("Should revert when the price is below 100 SOC", async function () {
+        const { boosts, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(boosts.connect(owner).setBoostPrice(MIN_PRICE - 1n))
+          .to.be.revertedWithCustomError(boosts, "BoostPriceOutOfRange")
+          .withArgs(MIN_PRICE - 1n, MIN_PRICE, MAX_PRICE);
+      });
+
+      it("Should revert when the price is above 5 000 SOC", async function () {
+        const { boosts, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(boosts.connect(owner).setBoostPrice(MAX_PRICE + 1n))
+          .to.be.revertedWithCustomError(boosts, "BoostPriceOutOfRange")
+          .withArgs(MAX_PRICE + 1n, MIN_PRICE, MAX_PRICE);
+      });
+
+      it("Should accept 100 SOC and 5 000 SOC", async function () {
+        const { boosts, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await boosts.connect(owner).setBoostPrice(MAX_PRICE);
+        expect(await boosts.boostPrice()).to.equal(MAX_PRICE);
+        await boosts.connect(owner).setBoostPrice(MIN_PRICE);
+        expect(await boosts.boostPrice()).to.equal(MIN_PRICE);
+      });
+    });
+
+    describe("effects", function () {
+      it("Should emit BoostPriceChanged with the old and the new price", async function () {
+        const { boosts, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(boosts.connect(owner).setBoostPrice(500n * ONE_SOC))
+          .to.emit(boosts, "BoostPriceChanged")
+          .withArgs(BOOST_PRICE, 500n * ONE_SOC);
+      });
+
+      it("Should burn the new price on the next boosts", async function () {
+        const { token, boosts, owner, bob } = await networkHelpers.loadFixture(approvedFixture);
+        await boosts.connect(owner).setBoostPrice(500n * ONE_SOC);
+
+        await expect(boosts.connect(bob).boost(0)).to.changeTokenBalance(ethers, token, bob, -500n * ONE_SOC);
+      });
+
+      it("Should revert a permit signed for the old price after a price rise", async function () {
+        const { token, boosts, owner, bob } = await networkHelpers.loadFixture(readyFixture);
+        const deadline = (await latestTimestamp()) + 3600n;
+        const signature = await signSocPermit(token, bob, await boosts.getAddress(), BOOST_PRICE, deadline);
+        await boosts.connect(owner).setBoostPrice(500n * ONE_SOC);
+
+        await expect(
+          boosts.connect(bob).boostWithPermit(0, deadline, signature.v, signature.r, signature.s),
+        ).to.be.revertedWithCustomError(token, "ERC20InsufficientAllowance");
+        expect(await token.balanceOf(bob.address)).to.equal(11_000n * ONE_SOC);
+      });
+    });
+  });
+
+  describe("setBoostDuration", function () {
+    describe("checks", function () {
+      it("Should revert when the caller is not the owner", async function () {
+        const { boosts, alice } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(boosts.connect(alice).setBoostDuration(MAX_DURATION))
+          .to.be.revertedWithCustomError(boosts, "OwnableUnauthorizedAccount")
+          .withArgs(alice.address);
+      });
+
+      it("Should revert when the duration is below 12 hours", async function () {
+        const { boosts, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(boosts.connect(owner).setBoostDuration(MIN_DURATION - 1n))
+          .to.be.revertedWithCustomError(boosts, "BoostDurationOutOfRange")
+          .withArgs(MIN_DURATION - 1n, MIN_DURATION, MAX_DURATION);
+      });
+
+      it("Should revert when the duration is above 7 days", async function () {
+        const { boosts, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(boosts.connect(owner).setBoostDuration(MAX_DURATION + 1n))
+          .to.be.revertedWithCustomError(boosts, "BoostDurationOutOfRange")
+          .withArgs(MAX_DURATION + 1n, MIN_DURATION, MAX_DURATION);
+      });
+
+      it("Should accept 12 hours and 7 days", async function () {
+        const { boosts, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await boosts.connect(owner).setBoostDuration(MAX_DURATION);
+        expect(await boosts.boostDuration()).to.equal(MAX_DURATION);
+        await boosts.connect(owner).setBoostDuration(MIN_DURATION);
+        expect(await boosts.boostDuration()).to.equal(MIN_DURATION);
+      });
+    });
+
+    describe("effects", function () {
+      it("Should emit BoostDurationChanged with the old and the new duration", async function () {
+        const { boosts, owner } = await networkHelpers.loadFixture(deployFixture);
+
+        await expect(boosts.connect(owner).setBoostDuration(MAX_DURATION))
+          .to.emit(boosts, "BoostDurationChanged")
+          .withArgs(BOOST_DURATION, MAX_DURATION);
+      });
+
+      it("Should put the next boosts forward for the new duration", async function () {
+        const { boosts, owner, bob } = await networkHelpers.loadFixture(approvedFixture);
+        await boosts.connect(owner).setBoostDuration(MIN_DURATION);
+
+        await boosts.connect(bob).boost(0);
+
+        expect(await boosts.boostedUntil(0)).to.equal((await latestTimestamp()) + MIN_DURATION);
+      });
+
+      it("Should leave running boosts unchanged", async function () {
+        const { boosts, owner, bob } = await networkHelpers.loadFixture(approvedFixture);
+        await boosts.connect(bob).boost(0);
+        const end = await boosts.boostedUntil(0);
+
+        await boosts.connect(owner).setBoostDuration(MIN_DURATION);
+
+        expect(await boosts.boostedUntil(0)).to.equal(end);
+        expect((await boosts.getActiveBoosts(10)).map((entry) => entry.until)).to.deep.equal([end]);
+      });
     });
   });
 });
