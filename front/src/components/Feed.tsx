@@ -7,6 +7,7 @@ import { useFeed } from "@/hooks/useFeed";
 import { useMyReposts } from "@/hooks/useMyReposts";
 import { useMyVotes } from "@/hooks/useMyVotes";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
+import { FeedSkeleton } from "@/components/FeedSkeleton";
 
 export function Feed() {
   const feed = useFeed();
@@ -19,7 +20,7 @@ export function Feed() {
     (myReposts.data === undefined ? myReposts.error : null);
 
   if (feed.isPending) {
-    return <p className="text-muted">Chargement des posts…</p>;
+    return <FeedSkeleton />;
   }
 
   // Sans données du tout, l'erreur prend la place du fil ; sinon on garde les posts déjà lus.

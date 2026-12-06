@@ -5,12 +5,13 @@ import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { Replies } from "@/components/Replies";
 import { usePostThread } from "@/hooks/usePostThread";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
+import { FeedSkeleton } from "@/components/FeedSkeleton";
 
 function Thread({ id }: { id: bigint }) {
   const thread = usePostThread(id);
 
   if (thread.isPending) {
-    return <p className="text-muted">Chargement du post…</p>;
+    return <FeedSkeleton count={1} />;
   }
 
   if (thread.data === undefined) {

@@ -263,6 +263,16 @@ npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --p
 
   Le front lit les événements par tranches de `NEXT_PUBLIC_LOGS_BLOCK_RANGE` blocs, et la plupart des RPC gratuits refusent les grandes tranches (Alchemy gratuit : 10 blocs, dRPC : 100) ou limitent le débit (Tenderly public). Le site en ligne utilise Alchemy Pay As You Go, avec une clé restreinte au domaine du site et une limite de dépense de 5 $ par mois. Le choix du RPC, les mesures et la commande `curl` pour tester un fournisseur sont dans [deploiement.md](deploiement.md#lecture-des-événements--le-choix-du-rpc). Si une tranche est refusée, le site affiche un message qui nomme la plage et la variable à réduire.
 
+## Design et thème
+
+- Mise en page en 3 colonnes (`front/src/components/AppShell.tsx`) : menu à gauche, contenu au centre, tendances à droite à partir de 1 280 px ; menu d'icônes seul entre 768 et 1 279 px ; sur mobile, une barre en haut et une barre de navigation en bas.
+- Icônes : [lucide-react](https://lucide.dev).
+- **Aucune couleur dans les composants**, seulement des classes :
+  - `front/src/styles/theme.css` : la palette (variables CSS), en clair et en sombre (selon le réglage du système). **C'est le seul fichier à modifier pour changer les couleurs.**
+  - `front/src/app/globals.css` : transforme la palette en classes Tailwind (`bg-surface`, `text-muted`, `text-accent`, `text-soc`…) et définit les éléments communs (`panel`, `btn-primary`, `btn-secondary`, `input`, `tab`, `chip`, `stat`, `action-*`, `bubble-*`, `avatar-*`…).
+- Autre thème : copier le bloc `:root` de `theme.css` sous `:root[data-theme="nom"]`, changer les valeurs, puis ajouter `data-theme="nom"` sur `<html>` dans `front/src/app/layout.tsx`. Un exemple, `ocean`, est déjà dans le fichier.
+- Le favicon (`front/src/app/icon.svg`) est une image : ses deux couleurs sont à reporter à la main si l'accent change.
+
 ## Hashtags
 
 Un post peut contenir jusqu'à 5 hashtags (`#web3`, lettres sans accent, chiffres et `_`, au moins une lettre, 32 caractères au plus, casse ignorée).

@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Social",
-  description: "A Twitter-like on the blockchain",
+  description: "Le réseau social on-chain : posts, votes, messages chiffrés et token SOC.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

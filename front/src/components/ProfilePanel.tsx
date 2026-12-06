@@ -18,13 +18,14 @@ import { useMentionPosts } from "@/hooks/useMentionPosts";
 import { PSEUDO_PATTERN } from "@/lib/pseudoRules";
 import { shortAddress } from "@/lib/shortAddress";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
+import { FeedSkeleton } from "@/components/FeedSkeleton";
 
 type FeedQuery = ReturnType<typeof useAuthorPosts> | ReturnType<typeof useMentionPosts>;
 
 // Le rendu commun aux onglets Posts et Mentions : chargement, erreur, liste et « Voir plus ».
 function PostList({ posts, emptyText }: { posts: FeedQuery; emptyText: string }) {
   if (posts.isPending) {
-    return <p className="text-muted">Chargement des posts…</p>;
+    return <FeedSkeleton />;
   }
 
   if (posts.data === undefined) {

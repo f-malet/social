@@ -6,12 +6,13 @@ import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { useHashtagPosts } from "@/hooks/useHashtagPosts";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
 import { isValidHashtagName } from "@/lib/tags";
+import { FeedSkeleton } from "@/components/FeedSkeleton";
 
 function HashtagPosts({ name }: { name: string }) {
   const posts = useHashtagPosts(name);
 
   if (posts.isPending) {
-    return <p className="text-muted">Chargement des posts…</p>;
+    return <FeedSkeleton />;
   }
 
   if (posts.data === undefined) {
