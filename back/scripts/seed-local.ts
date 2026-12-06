@@ -83,14 +83,36 @@ await (await social.connect(alice).likePost(12)).wait();
 // Le parent masqué rend sa réponse (id 15) masquée elle aussi.
 await (await social.connect(carol).hidePost(5)).wait();
 
+// Mentions (ids 38 à 40) : @inconnu ne vise aucun compte, il n'émet donc pas d'événement.
+const mentionPosts = [
+  { signer: bob, parentId: null, content: "Salut @alice et @carol, bienvenue sur Social !" },
+  { signer: carol, parentId: 0, content: "@alice bravo pour le lancement #alyra" },
+  { signer: alice, parentId: null, content: "Quelqu'un connaît @inconnu ?" },
+];
+
+for (const { signer, parentId, content } of mentionPosts) {
+  const tx =
+    parentId === null
+      ? await social.connect(signer).createPost(content)
+      : await social.connect(signer).replyToPost(parentId, content);
+  await tx.wait();
+}
+
 console.log(
-  `Seeded ${authors.length} authors, ${posts.length + FILLER_COUNT} posts, ${reposts.length} reposts and ${replies.length + FILLER_COUNT} replies`,
+  `Seeded ${authors.length} authors, ${posts.length + FILLER_COUNT + mentionPosts.filter((post) => post.parentId === null).length} posts, ${reposts.length} reposts and ${replies.length + FILLER_COUNT + mentionPosts.filter((post) => post.parentId !== null).length} replies`,
 );
 
 const parentIds = [...new Set(replies.map((reply) => reply.parentId))];
 const repliesByParent = await Promise.all(parentIds.map((id) => social.getReplies(id, 0, 100)));
 console.log(
   `Replies: ${parentIds.map((id, index) => `#${id} → [${repliesByParent[index].join(", ")}]`).join(", ")}`,
+);
+
+const mentionLogs = await Promise.all(
+  authors.map(({ signer }) => social.queryFilter(social.filters.Mentioned(undefined, signer.address))),
+);
+console.log(
+  `Mentions: ${authors.map(({ pseudo }, index) => `@${pseudo} → [${mentionLogs[index].map((log) => log.args.postId).join(", ")}]`).join(", ")}`,
 );
 
 const hashtags = await social.getHashtags(0, 100);
