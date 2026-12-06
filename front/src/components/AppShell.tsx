@@ -18,7 +18,7 @@ function Logo({ withName }: { withName: "always" | "wide" }) {
 // Cadre commun à toutes les pages :
 // - mobile (< 768 px) : barre du haut (logo, wallet), une colonne, barre de navigation en bas ;
 // - tablette (768 à 1279 px) : menu d'icônes à gauche, barre du haut, une colonne ;
-// - grand écran (≥ 1280 px) : menu avec libellés et wallet dessous à gauche, contenu, tendances à droite.
+// - grand écran (≥ 1280 px) : menu avec libellés à gauche, contenu, wallet et tendances à droite.
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex w-full max-w-310 flex-1">
@@ -30,10 +30,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SideNavLinks />
           </Suspense>
         </nav>
-        {/* Juste sous le menu plutôt qu'en bas de l'écran, pour rester à portée de vue. */}
-        <div className="hidden px-3 xl:block">
-          <ConnectButton />
-        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -51,6 +47,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <aside className="sticky top-0 hidden h-screen w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l border-line px-4 py-6 xl:flex">
+        {/* En haut à droite, là où les applications web3 placent la connexion au wallet. */}
+        <div className="flex justify-end">
+          <ConnectButton />
+        </div>
         <Suspense>
           <TrendsCard />
         </Suspense>
