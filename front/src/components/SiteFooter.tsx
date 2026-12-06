@@ -22,7 +22,7 @@ export function SiteFooter() {
           </p>
           <p>Solidity · Hardhat · Next.js · wagmi</p>
         </div>
-        <p>
+        <p className="text-center">
           © 2026 · Projet de soutenance Alyra ·{" "}
           <a href={REPO_URL} target="_blank" rel="noreferrer" className="footer-link text-xs">
             Code source sur GitHub
