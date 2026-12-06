@@ -8,6 +8,7 @@ import { isAddressEqual, zeroAddress } from "viem";
 import type { Address } from "viem";
 import { useAccount, useReadContract } from "wagmi";
 import { Avatar } from "@/components/Avatar";
+import { AvatarEditor } from "@/components/AvatarEditor";
 import { DonationPanel } from "@/components/DonationPanel";
 import { dedupeFeedItems, FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
@@ -171,6 +172,7 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
               Message
             </Link>
           ) : null}
+          {isMe ? <AvatarEditor address={ownerAddress} /> : null}
         </div>
       </section>
       <DonationPanel recipient={ownerAddress} pseudo={currentPseudo} isMe={isMe} />

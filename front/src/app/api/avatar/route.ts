@@ -80,7 +80,8 @@ export async function POST(request: Request) {
   }
 
   const upload = new FormData();
-  upload.append("file", file, `avatar-${address}.webp`);
+  const extension = file.type.split("/")[1];
+  upload.append("file", file, `avatar-${address}.${extension}`);
   upload.append("network", "public");
   upload.append("name", `social-avatar-${address}`);
 
