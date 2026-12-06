@@ -1,4 +1,5 @@
-import { createPublicClient, http, isAddress, isHex } from "viem";
+import { createPublicClient, http, isAddress, isHex, verifyMessage } from "viem";
+import type { Address, Hex } from "viem";
 import { baseSepolia, hardhat } from "viem/chains";
 import { appChainId, rpcUrl } from "@/config/chain";
 import { socialContract } from "@/config/socialContract";
@@ -11,13 +12,30 @@ import {
 
 const PINATA_UPLOAD_URL = "https://uploads.pinata.cloud/v3/files";
 
-// Lecture de la chaîne côté serveur, avec le même RPC que le front. Les chaînes de viem (et non
-// celles de Reown, dont l'id peut être une chaîne de caractères) : celles de src/config/chain.ts.
+// Lecture de la chaîne côté serveur. RPC_URL_SERVER (secret, sans NEXT_PUBLIC_) : une clé Alchemy
+// réservée au serveur, car celle du front est limitée aux domaines du site et Alchemy refuse alors
+// toute requête sans en-tête Origin, ce qui est le cas d'un serveur. À défaut, le RPC du front
+// (suffisant en local avec Hardhat). Les chaînes de viem (et non celles de Reown, dont l'id peut être
+// une chaîne de caractères) : celles de src/config/chain.ts.
 const SERVER_CHAINS = { [hardhat.id]: hardhat, [baseSepolia.id]: baseSepolia };
 const publicClient = createPublicClient({
   chain: SERVER_CHAINS[appChainId as keyof typeof SERVER_CHAINS],
-  transport: http(rpcUrl),
+  transport: http(process.env.RPC_URL_SERVER || rpcUrl),
 });
+
+// Un wallet classique (clé privée : MetaMask, Rabby…) se vérifie par un simple calcul, sans appel
+// réseau. Seul un smart wallet (ERC-1271) demande de lire la chaîne : le verifyMessage du client fait
+// alors un eth_call sans adresse de contrat, qu'un filtre Alchemy par adresses pourrait refuser.
+async function isSignatureValid(address: Address, message: string, signature: Hex) {
+  try {
+    if (await verifyMessage({ address, message, signature })) {
+      return true;
+    }
+  } catch {
+    // Signature d'une autre forme (smart wallet) : on passe à la vérification sur la chaîne.
+  }
+  return publicClient.verifyMessage({ address, message, signature });
+}
 
 function fail(status: number, error: string) {
   return Response.json({ error }, { status });
@@ -58,13 +76,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    // verifyMessage du client accepte aussi les smart wallets (ERC-1271).
-    const isValid = await publicClient.verifyMessage({
-      address,
-      message: buildAvatarMessage(address, issuedAt),
-      signature,
-    });
-    if (!isValid) {
+    if (!(await isSignatureValid(address, buildAvatarMessage(address, issuedAt), signature))) {
       return fail(401, "Signature invalide.");
     }
     const [, exists] = await publicClient.readContract({

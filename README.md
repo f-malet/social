@@ -279,6 +279,7 @@ npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --p
 - La clé Pinata reste sur le serveur : elle n'est jamais envoyée au navigateur. La route n'accepte que les comptes inscrits, avec une signature de moins de 5 minutes.
 - À configurer dans `front/.env.local` (et dans Vercel) :
   - `PINATA_JWT` : clé d'API créée sur app.pinata.cloud (API Keys), avec le droit d'écrire des fichiers. Secrète, **sans** préfixe `NEXT_PUBLIC_`.
+  - `RPC_URL_SERVER` (en ligne) : le RPC de la route serveur. La clé Alchemy du front est limitée aux domaines du site, et Alchemy refuse alors les appels d'un serveur (pas d'en-tête `Origin`). Créer une deuxième app dans le même compte Alchemy, filtrée sur les adresses des contrats (onglet Security), et mettre son URL ici. Secrète, **sans** `NEXT_PUBLIC_`. Inutile en local.
   - `NEXT_PUBLIC_IPFS_GATEWAY` : la passerelle dédiée affichée sur la page Gateways de Pinata (`https://<nom>.mypinata.cloud`). Vide, les photos passent par `https://ipfs.io`, plus lente.
 - Sans `PINATA_JWT`, tout le reste fonctionne ; seul l'envoi de photo répond qu'il n'est pas configuré.
 
