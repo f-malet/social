@@ -181,6 +181,11 @@ body {
     @apply block animate-pulse rounded bg-line;
   }
 
+  /* Compte connecté : avatar, pseudo et adresse dans une pastille. */
+  .wallet-chip {
+    @apply flex max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1 pr-4 pl-1 text-sm transition-colors hover:bg-surface-hover;
+  }
+
   .logo {
     @apply flex items-center justify-center gap-2 px-3 text-2xl font-bold tracking-tight text-accent xl:justify-start;
   }
