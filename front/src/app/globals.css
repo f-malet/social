@@ -202,10 +202,6 @@ body {
     @apply mt-6 border-t border-line bg-surface pb-16 md:pb-0;
   }
 
-  .footer-title {
-    @apply text-xs font-semibold tracking-wide text-fg uppercase;
-  }
-
   .footer-link {
     @apply text-sm text-muted transition-colors hover:text-accent;
   }

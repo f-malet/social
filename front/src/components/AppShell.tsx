@@ -57,10 +57,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Suspense>
             <TrendsCard />
           </Suspense>
-          <p className="px-1 text-xs text-muted">
-            Social · réseau social on-chain. Les posts, votes et dons sont enregistrés sur la
-            blockchain.
-          </p>
         </aside>
 
         <nav
