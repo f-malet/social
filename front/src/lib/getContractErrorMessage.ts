@@ -16,6 +16,7 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   PostTooLong: "Le post est trop long.",
   TooManyHashtags: "5 hashtags au maximum par post.",
   HashtagTooLong: "Un hashtag ne peut pas dépasser 32 caractères.",
+  TooManyMentions: "3 mentions au maximum par post.",
   PostNotFound: "Ce post n'existe pas.",
   AlreadyVoted: "Tu as déjà voté sur ce post.",
   CannotRepostOwnPost: "Tu ne peux pas retweeter ton propre post.",

@@ -5,7 +5,7 @@ import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { useHashtagPosts } from "@/hooks/useHashtagPosts";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
-import { isValidHashtagName } from "@/lib/hashtags";
+import { isValidHashtagName } from "@/lib/tags";
 
 function HashtagPosts({ name }: { name: string }) {
   const posts = useHashtagPosts(name);

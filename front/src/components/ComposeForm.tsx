@@ -6,7 +6,12 @@ import type { FormEvent } from "react";
 import { useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { socialContract } from "@/config/socialContract";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
-import { checkHashtags, MAX_HASHTAG_LENGTH, MAX_HASHTAGS_PER_POST } from "@/lib/hashtags";
+import {
+  checkTags,
+  MAX_HASHTAG_LENGTH,
+  MAX_HASHTAGS_PER_POST,
+  MAX_MENTIONS_PER_POST,
+} from "@/lib/tags";
 import { MAX_POST_LENGTH } from "@/lib/pseudoRules";
 
 // Sans parentId, publie un post autonome ; avec, une réponse à ce post.
@@ -24,12 +29,13 @@ export function ComposeForm({ parentId }: { parentId?: bigint }) {
 
   const length = [...content].length;
   // Le contrat refuserait ces posts : on bloque avant, pour ne pas faire signer pour rien.
-  const hashtags = checkHashtags(content);
+  const tags = checkTags(content);
   const isValid =
     content.trim().length > 0 &&
     length <= MAX_POST_LENGTH &&
-    !hashtags.tooMany &&
-    !hashtags.tooLong;
+    !tags.tooManyHashtags &&
+    !tags.hashtagTooLong &&
+    !tags.tooManyMentions;
   const isBusy = isPending || receipt.isLoading;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -73,9 +79,18 @@ export function ComposeForm({ parentId }: { parentId?: bigint }) {
           >
             {length}/{MAX_POST_LENGTH}
           </span>
-          {hashtags.names.length > 0 ? (
-            <span className={hashtags.tooMany ? "text-sm text-red-600" : "text-sm text-zinc-500"}>
-              {hashtags.names.length}/{MAX_HASHTAGS_PER_POST} hashtags
+          {tags.hashtags.length > 0 ? (
+            <span
+              className={tags.tooManyHashtags ? "text-sm text-red-600" : "text-sm text-zinc-500"}
+            >
+              {tags.hashtags.length}/{MAX_HASHTAGS_PER_POST} hashtags
+            </span>
+          ) : null}
+          {tags.mentions.length > 0 ? (
+            <span
+              className={tags.tooManyMentions ? "text-sm text-red-600" : "text-sm text-zinc-500"}
+            >
+              {tags.mentions.length}/{MAX_MENTIONS_PER_POST} mentions
             </span>
           ) : null}
         </div>
@@ -87,14 +102,19 @@ export function ComposeForm({ parentId }: { parentId?: bigint }) {
           {isBusy ? "Publication…" : parentId === undefined ? "Publier" : "Répondre"}
         </button>
       </div>
-      {hashtags.tooMany ? (
+      {tags.tooManyHashtags ? (
         <p className="text-sm text-red-600">
           {MAX_HASHTAGS_PER_POST} hashtags au maximum par post.
         </p>
       ) : null}
-      {hashtags.tooLong ? (
+      {tags.hashtagTooLong ? (
         <p className="text-sm text-red-600">
           Un hashtag ne peut pas dépasser {MAX_HASHTAG_LENGTH} caractères.
+        </p>
+      ) : null}
+      {tags.tooManyMentions ? (
+        <p className="text-sm text-red-600">
+          {MAX_MENTIONS_PER_POST} mentions au maximum par post.
         </p>
       ) : null}
       {error ? (
