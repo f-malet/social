@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.34;
 import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/utils/math/Math.sol";
 import "./SocialToken.sol";
 
@@ -21,6 +22,8 @@ interface ISocial {
 // destinataire : ce contrat ne détient jamais de SOC. `donated` permet à d'autres fonctionnalités de
 // vérifier on-chain qui a donné quoi à qui.
 contract Donations is Ownable {
+  using SafeERC20 for SocialToken;
+
   // En points de base sur 10 000 : 500 = 5 %. Plafond pour qu'un don garde au moins la moitié de sa valeur.
   uint public constant MAX_DONATION_FEE_BPS = 5_000;
   uint public donationFeeBps = 500;
@@ -71,7 +74,7 @@ contract Donations is Ownable {
 
     // Les deux appels se partagent l'autorisation donnée à ce contrat : commission + reste = amount.
     token.burnFrom(msg.sender, fee);
-    token.transferFrom(msg.sender, to, amount - fee);
+    token.safeTransferFrom(msg.sender, to, amount - fee);
   }
 
   function _requireRegistered(address user) private view {
