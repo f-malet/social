@@ -170,7 +170,7 @@ if (!usdcAddress || !tokenAddress || !boostsAddress || !donationsAddress) {
   console.log(
     `Treasury: reserve ${usdcText(await token.reserve())} USDC, surplus ${usdcText(await token.surplus())} USDC`,
   );
-  const active = await boosts.getActiveBoosts(3);
+  const active = await boosts.getActiveBoosts();
   console.log(`Boosted tweets: ${active.map((entry) => `#${entry.postId}`).join(", ")}`);
   console.log(`Donations: alice → carol ${soc(await donations.donated(alice.address, carol.address))} SOC (fee ${Number(await donations.donationFeeBps()) / 100} % burned)`);
 }

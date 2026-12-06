@@ -10,6 +10,7 @@ error PostNotFound(uint id);
 error CannotBoostHiddenPost(uint id);
 error BoostPriceOutOfRange(uint price, uint min, uint max);
 error BoostDurationOutOfRange(uint duration, uint min, uint max);
+error BoostSlotsFull(uint availableAt);
 
 event PostBoosted(uint indexed postId, address indexed by, uint until);
 event BoostPriceChanged(uint oldPrice, uint newPrice);
@@ -22,7 +23,8 @@ interface ISocial {
 }
 
 // Met un tweet en tête du fil pendant une durée donnée (24 h au départ) en échange de SOC (100 au départ).
-// L'owner règle le prix et la durée dans des bornes fixes.
+// L'owner règle le prix et la durée dans des bornes fixes. Au plus 3 tweets sont en avant en même temps :
+// quand les 3 places sont prises, un nouveau tweet est refusé avec la date où une place se libère.
 // Les SOC sont brûlés, rien ne va à l'auteur du tweet : l'USDC qui les garantissait
 // devient de l'excédent dans SocialToken, c'est-à-dire le revenu de la trésorerie.
 contract Boosts is Ownable {
@@ -30,8 +32,8 @@ contract Boosts is Ownable {
   uint public constant MAX_BOOST_PRICE = 5_000e18;
   uint public constant MIN_BOOST_DURATION = 12 hours;
   uint public constant MAX_BOOST_DURATION = 7 days;
-  // Borne la boucle de getActiveBoosts : le coût de lecture ne grandit jamais avec l'historique.
-  uint public constant MAX_SCAN = 100;
+  // Le nombre de places en tête du fil : un boost payé est toujours affiché.
+  uint public constant MAX_ACTIVE_BOOSTS = 3;
 
   struct Boost {
     uint64 postId;
@@ -45,8 +47,8 @@ contract Boosts is Ownable {
   uint public boostDuration = 24 hours;
 
   mapping(uint => uint) public boostedUntil;
-  // Une entrée par mise en avant, jamais supprimée : getActiveBoosts écarte celles qui ont expiré.
-  Boost[] boosts;
+  // Les places en tête du fil. Une place est libre quand son boost a expiré ou que son tweet a été masqué.
+  Boost[MAX_ACTIVE_BOOSTS] slots;
 
   constructor(address tokenAddress, address socialAddress) Ownable(msg.sender) {
     token = SocialToken(tokenAddress);
@@ -81,29 +83,40 @@ contract Boosts is Ownable {
     _boost(postId);
   }
 
-  // Les tweets actuellement en avant, le plus récemment mis en avant d'abord. Un tweet prolongé n'apparaît
-  // qu'une fois : seule sa dernière entrée a la même fin que boostedUntil. Un tweet masqué après sa mise
-  // en avant reste listé ; le front le lit dans Social et l'écarte.
-  function getActiveBoosts(uint max) external view returns (Boost[] memory) {
-    Boost[] memory found = new Boost[](max);
+  // Les tweets actuellement en avant, celui dont la mise en avant finit le plus tard d'abord.
+  function getActiveBoosts() external view returns (Boost[] memory) {
+    Boost[] memory found = new Boost[](MAX_ACTIVE_BOOSTS);
     uint count = 0;
-    uint scanned = 0;
-    for (uint i = boosts.length; i > 0 && count < max && scanned < MAX_SCAN; i--) {
-      Boost memory entry = boosts[i - 1];
-      scanned++;
-      bool isActive = entry.until > block.timestamp;
-      bool isLatest = entry.until == boostedUntil[entry.postId];
-      if (isActive && isLatest) {
-        found[count] = entry;
+    for (uint i = 0; i < MAX_ACTIVE_BOOSTS; i++) {
+      if (!_isFree(slots[i])) {
+        // Tri par insertion : 3 éléments au plus.
+        uint j = count;
+        while (j > 0 && found[j - 1].until < slots[i].until) {
+          found[j] = found[j - 1];
+          j--;
+        }
+        found[j] = slots[i];
         count++;
       }
     }
 
     Boost[] memory result = new Boost[](count);
-    for (uint j = 0; j < count; j++) {
-      result[j] = found[j];
+    for (uint k = 0; k < count; k++) {
+      result[k] = found[k];
     }
     return result;
+  }
+
+  // 0 si une place est libre, sinon la date où la première se libère : le front prévient avant de signer.
+  function nextFreeSlotAt() public view returns (uint) {
+    uint earliest = type(uint).max;
+    for (uint i = 0; i < MAX_ACTIVE_BOOSTS; i++) {
+      if (_isFree(slots[i])) {
+        return 0;
+      }
+      earliest = Math.min(earliest, slots[i].until);
+    }
+    return earliest;
   }
 
   function _boost(uint postId) private {
@@ -118,11 +131,31 @@ contract Boosts is Ownable {
       revert CannotBoostHiddenPost(postId);
     }
 
+    uint slot = _findSlot(postId);
     uint until = Math.max(block.timestamp, boostedUntil[postId]) + boostDuration;
     boostedUntil[postId] = until;
-    boosts.push(Boost(SafeCast.toUint64(postId), SafeCast.toUint64(until)));
+    slots[slot] = Boost(SafeCast.toUint64(postId), SafeCast.toUint64(until));
     emit PostBoosted(postId, msg.sender, until);
 
     token.burnFrom(msg.sender, boostPrice);
+  }
+
+  // La place du tweet s'il est déjà en avant (prolongation), sinon la première place libre.
+  function _findSlot(uint postId) private view returns (uint) {
+    for (uint i = 0; i < MAX_ACTIVE_BOOSTS; i++) {
+      if (slots[i].postId == postId && slots[i].until > block.timestamp) {
+        return i;
+      }
+    }
+    for (uint i = 0; i < MAX_ACTIVE_BOOSTS; i++) {
+      if (_isFree(slots[i])) {
+        return i;
+      }
+    }
+    revert BoostSlotsFull(nextFreeSlotAt());
+  }
+
+  function _isFree(Boost memory entry) private view returns (bool) {
+    return entry.until <= block.timestamp || social.isPostHidden(entry.postId);
   }
 }
