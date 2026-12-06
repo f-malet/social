@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { EyeOff } from "lucide-react";
 import { isAddressEqual, zeroAddress } from "viem";
 import {
   useAccount,
@@ -12,9 +13,6 @@ import {
 import { socialContract } from "@/config/socialContract";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import type { FeedPost } from "@/types/FeedPost";
-
-const BUTTON_CLASSES =
-  "rounded-lg border border-line px-2 py-1 text-sm text-muted hover:bg-surface-hover disabled:opacity-40";
 
 // Masquer un post : réservé à son auteur et aux admins, comme dans le contrat (hidePost).
 // Le masquage est définitif, d'où une confirmation avant la transaction.
@@ -65,11 +63,11 @@ export function HideButton({ post }: { post: FeedPost }) {
             <button
               type="button"
               onClick={hide}
-              className="rounded-lg bg-danger px-2 py-1 text-sm font-medium text-on-accent hover:opacity-90"
+              className="btn-danger"
             >
               Masquer
             </button>
-            <button type="button" onClick={() => setIsConfirming(false)} className={BUTTON_CLASSES}>
+            <button type="button" onClick={() => setIsConfirming(false)} className="btn-secondary px-2 py-1">
               Annuler
             </button>
           </>
@@ -78,9 +76,10 @@ export function HideButton({ post }: { post: FeedPost }) {
             type="button"
             onClick={() => setIsConfirming(true)}
             title={isMine ? "Masquer ton post" : "Masquer ce post (admin)"}
-            className={BUTTON_CLASSES}
+            aria-label="Masquer"
+            className="action action-hide"
           >
-            🙈 Masquer
+            <EyeOff className="size-4" aria-hidden />
           </button>
         )}
       </div>

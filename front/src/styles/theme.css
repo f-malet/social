@@ -28,6 +28,15 @@
   --success: #16a34a;
   --info: #2563eb;
   --like: #db2777;
+
+  /* Avatars : dégradés choisis à partir de l'adresse du compte */
+  --on-avatar: #ffffff;
+  --avatar-1: #7c3aed, #4f46e5;
+  --avatar-2: #db2777, #9333ea;
+  --avatar-3: #0891b2, #4f46e5;
+  --avatar-4: #d97706, #db2777;
+  --avatar-5: #059669, #0891b2;
+  --avatar-6: #4f46e5, #0ea5e9;
 }
 
 @media (prefers-color-scheme: dark) {

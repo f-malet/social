@@ -1,5 +1,6 @@
 "use client";
 
+import { Rocket } from "lucide-react";
 import { PostCard } from "@/components/PostCard";
 import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
 import { useActiveBoosts } from "@/hooks/useActiveBoosts";
@@ -35,8 +36,11 @@ export function BoostedPosts() {
       <ul className="flex flex-col gap-3">
         {boosts.data.map(({ post, until }) => (
           <li key={`boost-${post.id}`} className="flex flex-col gap-1">
-            <p className="px-4 text-sm text-muted">
-              🚀 Mis en avant jusqu&apos;au <time>{formatDate(until)}</time>
+            <p className="px-4">
+              <span className="badge-soc">
+                <Rocket className="size-3.5" aria-hidden />
+                Mis en avant jusqu&apos;au <time>{formatDate(until)}</time>
+              </span>
             </p>
             <PostCard post={post} />
           </li>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import { Rocket } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zeroAddress } from "viem";
@@ -16,9 +17,6 @@ import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { formatDuration } from "@/lib/formatDuration";
 import { formatTokenAmount } from "@/lib/formatTokenAmount";
 import type { FeedPost } from "@/types/FeedPost";
-
-const BUTTON_CLASSES =
-  "flex items-center gap-1 rounded-lg border border-line px-2 py-1 enabled:hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40";
 
 type Step = "idle" | "signing" | "sending";
 
@@ -97,7 +95,7 @@ export function BoostButton({ post }: { post: FeedPost }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2 text-sm text-muted">
+      <div className="flex gap-1 text-sm text-muted">
         <button
           type="button"
           disabled={!canBoost}
@@ -107,13 +105,14 @@ export function BoostButton({ post }: { post: FeedPost }) {
               ? `Il te faut ${priceText}`
               : `Mettre en avant ${durationText} pour ${priceText} (prolonge si déjà en avant)`
           }
-          className={BUTTON_CLASSES}
+          aria-label="Mettre en avant"
+          className="action action-boost"
         >
-          🚀
+          <Rocket className="size-4" aria-hidden />
         </button>
         {status ? <span className="self-center text-xs">{status}</span> : null}
         {isRegistered && soc !== undefined && !hasEnoughSoc ? (
-          <Link href="/wallet" className="self-center text-xs underline">
+          <Link href="/wallet" className="link self-center text-xs">
             Acheter des SOC
           </Link>
         ) : null}

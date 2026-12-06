@@ -1,3 +1,4 @@
+import { Repeat2 } from "lucide-react";
 import Link from "next/link";
 import { PostCard } from "@/components/PostCard";
 import type { FeedItem } from "@/types/FeedItem";
@@ -37,8 +38,8 @@ export function FeedItemCard({ item }: { item: FeedItem }) {
 
   return (
     <div className="flex flex-col gap-1">
-      <p className="px-4 text-sm text-muted">
-        🔁{" "}
+      <p className="post-context">
+        <Repeat2 className="size-4" aria-hidden />
         <Link href={`/u/${item.reposterPseudo}`} className="font-medium hover:underline">
           @{item.reposterPseudo}
         </Link>{" "}

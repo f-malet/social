@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { Repeat2 } from "lucide-react";
 import { isAddressEqual, zeroAddress } from "viem";
 import {
   useAccount,
@@ -13,13 +14,6 @@ import { socialContract } from "@/config/socialContract";
 import { useMyReposts } from "@/hooks/useMyReposts";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import type { FeedPost } from "@/types/FeedPost";
-
-const BUTTON_CLASSES =
-  "flex items-center gap-1 rounded-lg border px-2 py-1 disabled:cursor-not-allowed";
-const IDLE_CLASSES =
-  "border-line enabled:hover:bg-surface-hover";
-const SELECTED_CLASSES =
-  "border-accent font-semibold text-fg";
 
 // Les retweets sont définitifs, comme les votes : une fois retweeté, le bouton reste sélectionné.
 export function RepostButton({ post }: { post: FeedPost }) {
@@ -68,16 +62,17 @@ export function RepostButton({ post }: { post: FeedPost }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2 text-sm text-muted">
+      <div className="flex gap-1 text-sm text-muted">
         <button
           type="button"
           disabled={!canRepost}
           onClick={repost}
           aria-pressed={isReposted}
           title={isMine ? "Tu ne peux pas retweeter ton propre post" : "Retweeter"}
-          className={`${BUTTON_CLASSES} ${isReposted ? SELECTED_CLASSES : IDLE_CLASSES}`}
+          className="action action-repost"
         >
-          🔁 {post.nbReposts.toString()}
+          <Repeat2 className="size-4" aria-hidden />
+          {post.nbReposts.toString()}
         </button>
         {isBusy ? <span className="self-center text-xs">Retweet en cours…</span> : null}
       </div>

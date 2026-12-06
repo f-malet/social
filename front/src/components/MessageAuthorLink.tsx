@@ -1,5 +1,6 @@
 "use client";
 
+import { Mail } from "lucide-react";
 import Link from "next/link";
 import { isAddressEqual } from "viem";
 import type { Address } from "viem";
@@ -18,9 +19,9 @@ export function MessageAuthorLink({ author, pseudo }: { author: Address; pseudo:
       href={`/messages?to=${author}`}
       title={`Envoyer un message privé à @${pseudo}`}
       aria-label={`Envoyer un message privé à @${pseudo}`}
-      className="rounded-md px-1 text-sm text-muted hover:bg-surface-hover hover:text-fg"
+      className="action action-message"
     >
-      ✉️
+      <Mail className="size-4" aria-hidden />
     </Link>
   );
 }
