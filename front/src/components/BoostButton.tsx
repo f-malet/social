@@ -5,7 +5,7 @@ import { Rocket } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { zeroAddress } from "viem";
-import { useAccount, useReadContract, useWriteContract } from "wagmi";
+import { useAccount, usePublicClient, useReadContract, useWriteContract } from "wagmi";
 import { boostsContract } from "@/config/boostsContract";
 import { socialContract } from "@/config/socialContract";
 import { socialTokenContract } from "@/config/socialTokenContract";
@@ -13,6 +13,7 @@ import { useBoostSettings } from "@/hooks/useBoostSettings";
 import { useRefreshBalancesAfter } from "@/hooks/useRefreshBalancesAfter";
 import { useSignPermit } from "@/hooks/useSignPermit";
 import { useSocBalances } from "@/hooks/useSocBalances";
+import { boostSlotsFullMessage } from "@/lib/boostSlots";
 import { getContractErrorMessage } from "@/lib/getContractErrorMessage";
 import { formatDuration } from "@/lib/formatDuration";
 import { formatTokenAmount } from "@/lib/formatTokenAmount";
@@ -22,10 +23,14 @@ type Step = "idle" | "signing" | "sending";
 
 // Tout utilisateur inscrit peut mettre en avant n'importe quel tweet visible, y compris le sien.
 // Le prix et la durée sont lus dans Boosts (réglables par l'owner). Les SOC sont brûlés ;
-// un tweet déjà en avant est prolongé d'une durée de plus.
+// un tweet déjà en avant est prolongé d'une durée de plus. Au plus 3 tweets sont en avant en même temps :
+// avant de signer, on vérifie qu'une place est libre (sauf prolongation), sinon on donne la date où une
+// place se libère. Ces lectures ne se font qu'au clic, pour ne pas en lancer une par post du fil.
 export function BoostButton({ post }: { post: FeedPost }) {
   const [step, setStep] = useState<Step>("idle");
   const [error, setError] = useState<Error | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const publicClient = usePublicClient({ chainId: boostsContract.chainId });
   const { address, chainId } = useAccount();
   const author = useReadContract({
     ...socialContract,
@@ -52,18 +57,21 @@ export function BoostButton({ post }: { post: FeedPost }) {
   const hasEnoughSoc = soc !== undefined && price !== undefined && soc >= price;
   const isBusy = step !== "idle" || receipt.isLoading;
   const canBoost =
-    isRegistered &&
-    isReady &&
-    chainId === boostsContract.chainId &&
-    hasEnoughSoc &&
-    !isBusy;
+    isRegistered && isReady && chainId === boostsContract.chainId && hasEnoughSoc && !isBusy;
 
   async function boost() {
     if (!canBoost || price === undefined) {
       return;
     }
     setError(null);
+    setNotice(null);
     try {
+      const slotsFreeAt = await readSlotsFreeAt();
+      if (slotsFreeAt !== null) {
+        setNotice(boostSlotsFullMessage(slotsFreeAt));
+        return;
+      }
+
       setStep("signing");
       const { deadline, v, r, s } = await signPermit(boostsContract.address, price);
 
@@ -77,6 +85,29 @@ export function BoostButton({ post }: { post: FeedPost }) {
       setError(caught as Error);
     } finally {
       setStep("idle");
+    }
+  }
+
+  // null si le tweet peut être mis en avant (place libre ou prolongation), sinon la date où une place se
+  // libère. Si la lecture échoue, on laisse le contrat trancher : son refus donne aussi la date.
+  async function readSlotsFreeAt(): Promise<bigint | null> {
+    if (publicClient === undefined) {
+      return null;
+    }
+    try {
+      const [freeAt, until] = await Promise.all([
+        publicClient.readContract({ ...boostsContract, functionName: "nextFreeSlotAt" }),
+        publicClient.readContract({
+          ...boostsContract,
+          functionName: "boostedUntil",
+          args: [post.id],
+        }),
+      ]);
+      const now = BigInt(Math.floor(Date.now() / 1000));
+      const isExtension = until > now;
+      return freeAt > 0n && !isExtension ? freeAt : null;
+    } catch {
+      return null;
     }
   }
 
@@ -117,6 +148,7 @@ export function BoostButton({ post }: { post: FeedPost }) {
           </Link>
         ) : null}
       </div>
+      {notice ? <p className="text-sm text-warning">{notice}</p> : null}
       {error ? <p className="text-sm text-danger">{getContractErrorMessage(error)}</p> : null}
     </div>
   );

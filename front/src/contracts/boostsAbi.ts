@@ -62,6 +62,17 @@ export const boostsAbi = [
     "inputs": [
       {
         "internalType": "uint256",
+        "name": "availableAt",
+        "type": "uint256"
+      }
+    ],
+    "name": "BoostSlotsFull",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
         "name": "id",
         "type": "uint256"
       }
@@ -213,6 +224,19 @@ export const boostsAbi = [
   },
   {
     "inputs": [],
+    "name": "MAX_ACTIVE_BOOSTS",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "MAX_BOOST_DURATION",
     "outputs": [
       {
@@ -227,19 +251,6 @@ export const boostsAbi = [
   {
     "inputs": [],
     "name": "MAX_BOOST_PRICE",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "MAX_SCAN",
     "outputs": [
       {
         "internalType": "uint256",
@@ -368,13 +379,7 @@ export const boostsAbi = [
     "type": "function"
   },
   {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "max",
-        "type": "uint256"
-      }
-    ],
+    "inputs": [],
     "name": "getActiveBoosts",
     "outputs": [
       {
@@ -393,6 +398,19 @@ export const boostsAbi = [
         "internalType": "struct Boosts.Boost[]",
         "name": "",
         "type": "tuple[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "nextFreeSlotAt",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
       }
     ],
     "stateMutability": "view",

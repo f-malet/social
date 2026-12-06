@@ -3,6 +3,7 @@ import {
   ContractFunctionRevertedError,
   UserRejectedRequestError,
 } from "viem";
+import { boostSlotsFullMessage } from "@/lib/boostSlots";
 
 const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   NotRegistered: "Tu dois d'abord t'inscrire.",
@@ -67,6 +68,10 @@ export function getContractErrorMessage(error: Error): string {
     return cause instanceof ContractFunctionRevertedError;
   });
   if (revert instanceof ContractFunctionRevertedError && revert.data) {
+    // La seule erreur dont le message dépend de son argument : la date où une place se libère.
+    if (revert.data.errorName === "BoostSlotsFull") {
+      return boostSlotsFullMessage(revert.data.args?.[0] as bigint | undefined);
+    }
     const message = CONTRACT_ERROR_MESSAGES[revert.data.errorName];
     if (message) {
       return message;
