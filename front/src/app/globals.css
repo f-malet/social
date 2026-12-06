@@ -111,6 +111,12 @@ body {
   }
 
   /* Pastille « Mis en avant » et mention de retweet au-dessus d'un post. */
+  /* Post mis en avant : fond et bordure très légèrement teintés de la couleur SOC. */
+  .panel-boosted {
+    background: color-mix(in srgb, var(--soc) 6%, var(--surface));
+    border-color: color-mix(in srgb, var(--soc) 30%, var(--line));
+  }
+
   .badge-soc {
     @apply inline-flex items-center gap-1.5 rounded-full bg-soc/15 px-2.5 py-0.5 text-xs font-medium text-soc;
   }

@@ -23,7 +23,16 @@ function formatDate(timestamp: bigint): string {
 
 // inThread : la carte est déjà dans un fil de réponses (sous son parent, ou page /post), donc
 // sans bouton 💬 pour ne pas déplier le même fil une seconde fois.
-export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?: boolean }) {
+// boosted : fond teinté de la couleur SOC, pour la section « Mis en avant ».
+export function PostCard({
+  post,
+  inThread = false,
+  boosted = false,
+}: {
+  post: FeedPost;
+  inThread?: boolean;
+  boosted?: boolean;
+}) {
   const [showReplies, setShowReplies] = useState(false);
   // Un seul niveau : déplier une réponse montre le fil de son parent.
   const rootId = post.isReply ? post.parentId : post.id;
@@ -35,7 +44,7 @@ export function PostCard({ post, inThread = false }: { post: FeedPost; inThread?
 
   return (
     <div className="flex flex-col gap-3">
-      <article className="panel flex gap-3 text-fg">
+      <article className={`panel flex gap-3 text-fg ${boosted ? "panel-boosted" : ""}`}>
         <Link href={`/u/${post.pseudo}`} className="shrink-0" tabIndex={-1}>
           <Avatar address={post.author} pseudo={post.pseudo} />
         </Link>

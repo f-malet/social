@@ -42,7 +42,7 @@ export function BoostedPosts() {
                 Mis en avant jusqu&apos;au <time>{formatDate(until)}</time>
               </span>
             </p>
-            <PostCard post={post} />
+            <PostCard post={post} boosted />
           </li>
         ))}
       </ul>
