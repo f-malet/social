@@ -1215,4 +1215,158 @@ describe("Social", function () {
         .withArgs(1n);
     });
   });
+
+  describe("mentions", function () {
+    // Alice, bob et carol sont inscrits ; personne n'a encore publié.
+    async function mentionsFixture() {
+      const context = await authorsFixture();
+      await context.social.connect(context.carol).register("carol");
+      return context;
+    }
+
+    // Les adresses mentionnées par une transaction, dans l'ordre des événements.
+    async function mentionedUsers(
+      social: Awaited<ReturnType<typeof mentionsFixture>>["social"],
+      tx: { wait: () => Promise<unknown> },
+    ): Promise<string[]> {
+      const receipt = (await tx.wait()) as { logs: { topics: readonly string[]; data: string }[] };
+      return receipt.logs
+        .map((log) => social.interface.parseLog(log))
+        .filter((event) => event?.name === "Mentioned")
+        .map((event) => event!.args.user as string);
+    }
+
+    describe("checks", function () {
+      it("Should accept 3 mentions", async function () {
+        const { social, alice, bob, carol } = await networkHelpers.loadFixture(mentionsFixture);
+
+        const tx = await social.connect(alice).createPost("@bob @carol @nobody");
+
+        expect(await mentionedUsers(social, tx)).to.deep.equal([bob.address, carol.address]);
+      });
+
+      it("Should revert with more than 3 mentions, unknown pseudos included", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(mentionsFixture);
+
+        await expect(social.connect(alice).createPost("@bob @carol @nobody @ghost"))
+          .to.be.revertedWithCustomError(social, "TooManyMentions")
+          .withArgs(4n);
+      });
+
+      it("Should not count a duplicated mention twice in the limit", async function () {
+        const { social, alice, bob, carol } = await networkHelpers.loadFixture(mentionsFixture);
+
+        const tx = await social.connect(alice).createPost("@bob @Bob @BOB @carol @nobody");
+
+        expect(await mentionedUsers(social, tx)).to.deep.equal([bob.address, carol.address]);
+      });
+
+      it("Should not count ignored mentions in the limit", async function () {
+        const { social, alice, bob, carol } = await networkHelpers.loadFixture(mentionsFixture);
+
+        const tx = await social
+          .connect(alice)
+          .createPost(`@bob @carol @nobody a@b @ @bobé @${"a".repeat(13)}`);
+
+        expect(await mentionedUsers(social, tx)).to.deep.equal([bob.address, carol.address]);
+      });
+    });
+
+    describe("effects", function () {
+      it("Should emit Mentioned with the post id and the mentioned author", async function () {
+        const { social, alice, bob } = await networkHelpers.loadFixture(mentionsFixture);
+
+        await expect(social.connect(alice).createPost("gm @bob"))
+          .to.emit(social, "Mentioned")
+          .withArgs(0n, bob.address);
+      });
+
+      it("Should ignore the case of the pseudo", async function () {
+        const { social, alice, bob } = await networkHelpers.loadFixture(mentionsFixture);
+
+        const tx = await social.connect(alice).createPost("gm @BoB");
+
+        expect(await mentionedUsers(social, tx)).to.deep.equal([bob.address]);
+      });
+
+      it("Should emit one event per mentioned author, in order of appearance", async function () {
+        const { social, alice, bob, carol } = await networkHelpers.loadFixture(mentionsFixture);
+
+        const tx = await social.connect(alice).createPost("@carol then @bob, again @Carol");
+
+        expect(await mentionedUsers(social, tx)).to.deep.equal([carol.address, bob.address]);
+      });
+
+      it("Should emit nothing for a pseudo nobody owns", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(mentionsFixture);
+
+        const tx = await social.connect(alice).createPost("hello @nobody");
+
+        expect(await mentionedUsers(social, tx)).to.deep.equal([]);
+      });
+
+      it("Should find mentions at the start, after a new line and before punctuation", async function () {
+        const { social, alice, bob, carol } = await networkHelpers.loadFixture(mentionsFixture);
+
+        const tx = await social.connect(alice).createPost("@bob\n(@carol), @alice!");
+
+        expect(await mentionedUsers(social, tx)).to.deep.equal([
+          bob.address,
+          carol.address,
+          alice.address,
+        ]);
+      });
+
+      it("Should ignore what is not a mention", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(mentionsFixture);
+
+        const tx = await social
+          .connect(alice)
+          .createPost(`mail bob@carol.com @ @@bob @bobé @${"bob".repeat(5)}`);
+
+        expect(await mentionedUsers(social, tx)).to.deep.equal([]);
+      });
+
+      it("Should accept a mention of 12 characters", async function () {
+        const { social, owner, alice } = await networkHelpers.loadFixture(mentionsFixture);
+        await social.connect(owner).register("a".repeat(12));
+
+        const tx = await social.connect(alice).createPost(`@${"A".repeat(12)}`);
+
+        expect(await mentionedUsers(social, tx)).to.deep.equal([owner.address]);
+      });
+
+      it("Should emit Mentioned for a reply", async function () {
+        const { social, alice, bob, carol } = await networkHelpers.loadFixture(mentionsFixture);
+        await social.connect(alice).createPost("hello");
+
+        await expect(social.connect(bob).replyToPost(0, "cc @carol"))
+          .to.emit(social, "Mentioned")
+          .withArgs(1n, carol.address);
+      });
+
+      it("Should handle hashtags and mentions in the same post", async function () {
+        const { social, alice, bob } = await networkHelpers.loadFixture(mentionsFixture);
+
+        const tx = await social.connect(alice).createPost("#web3 with @bob #base");
+
+        expect(await mentionedUsers(social, tx)).to.deep.equal([bob.address]);
+        expect(await social.getHashtags(0, 10)).to.deep.equal(["web3", "base"]);
+      });
+
+      it("Should report the gas used by createPost with mentions", async function () {
+        const { social, alice } = await networkHelpers.loadFixture(mentionsFixture);
+
+        await social.connect(alice).createPost("warm up the author counter");
+        const plain = await (await social.connect(alice).createPost("gm everyone")).wait();
+        const one = await (await social.connect(alice).createPost("gm @bob")).wait();
+        const three = await (await social.connect(alice).createPost("gm @bob @carol @nobody")).wait();
+
+        console.log(
+          `      gas: no mention ${plain!.gasUsed}, 1 mention ${one!.gasUsed}, ` +
+            `3 mentions (1 unknown) ${three!.gasUsed}`,
+        );
+      });
+    });
+  });
 });

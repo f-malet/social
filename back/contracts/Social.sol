@@ -24,12 +24,14 @@ error CannotReplyToReply(uint id);
 error CannotReplyToHiddenPost(uint id);
 error TooManyReplies(uint id);
 error TooManyHashtags(uint count);
+error TooManyMentions(uint count);
 error HashtagTooLong(uint length);
 
 uint constant MAX_PSEUDO_LENGTH = 12;
 uint constant MAX_POST_BYTES = 640;
 uint constant MAX_HASHTAGS_PER_POST = 5;
 uint constant MAX_HASHTAG_LENGTH = 32;
+uint constant MAX_MENTIONS_PER_POST = 3;
 uint constant MAX_REPLIES_PER_POST = type(uint16).max;
 
 event PostCreated(uint indexed id, address indexed author, string content, uint timestamp);
@@ -40,6 +42,7 @@ event PostHidden(uint indexed id, address indexed by);
 event PostReposted(uint indexed id, address indexed reposter, uint timestamp);
 event AdminPromoted(address indexed admin, address indexed by);
 event AdminRevoked(address indexed admin, address indexed by);
+event Mentioned(uint indexed postId, address indexed user);
 
 // Une réponse est un post comme les autres, rattaché à un post autonome (un seul niveau).
 struct Post {
@@ -163,13 +166,20 @@ contract Social is Ownable {
     authors[msg.sender].nbPosts++;
     emit PostCreated(id, msg.sender, content, block.timestamp);
 
-    string[] memory names = _extractHashtags(bytes(content));
+    (string[] memory names, bytes32[] memory mentions) = _extractTags(bytes(content));
     for (uint i = 0; i < names.length; i++) {
       TaggedPost[] storage tagged = hashtagPosts[names[i]];
       if (tagged.length == 0) {
         hashtags.push(names[i]);
       }
       tagged.push(TaggedPost(uint64(id), uint64(block.timestamp)));
+    }
+    // Rien n'est stocké : le front retrouve les mentions d'un compte en filtrant ces événements.
+    for (uint i = 0; i < mentions.length; i++) {
+      address user = pseudoOwners[mentions[i]];
+      if (user != address(0)) {
+        emit Mentioned(id, user);
+      }
     }
   }
 
@@ -331,18 +341,26 @@ contract Social is Ownable {
     return normalized;
   }
 
-  // Extrait les hashtags du texte, en un seul passage : un « # » en début de texte ou après un
-  // caractère qui n'est ni [A-Za-z0-9_] ni « # », suivi de [A-Za-z0-9_] avec au moins une lettre.
-  // Un hashtag collé à un caractère non ASCII (#café) est ignoré plutôt que tronqué. Les hashtags
-  // sont rendus en minuscules et sans doublon, dans l'ordre d'apparition.
-  function _extractHashtags(bytes memory content) private pure returns (string[] memory names) {
+  // Extrait hashtags et mentions en un seul passage sur le texte. Un « # » ou un « @ » compte en début
+  // de texte ou après un caractère qui n'est ni [A-Za-z0-9_] ni le même symbole, suivi de [A-Za-z0-9_].
+  // Un hashtag contient au moins une lettre ; une mention fait au plus 12 caractères, comme un pseudo.
+  // Collé à un caractère non ASCII (#café, @bobé), le mot est ignoré plutôt que tronqué. Résultat en
+  // minuscules, sans doublon, dans l'ordre d'apparition ; une mention est rendue sous la forme de la
+  // clé de pseudoOwners, qu'elle vise un inscrit ou non.
+  function _extractTags(
+    bytes memory content
+  ) private pure returns (string[] memory names, bytes32[] memory mentions) {
     names = new string[](MAX_HASHTAGS_PER_POST);
-    bytes32[] memory hashes = new bytes32[](MAX_HASHTAGS_PER_POST);
-    uint count = 0;
+    bytes32[] memory hashtagHashes = new bytes32[](MAX_HASHTAGS_PER_POST);
+    mentions = new bytes32[](MAX_MENTIONS_PER_POST);
+    uint nbHashtags = 0;
+    uint nbMentions = 0;
     uint i = 0;
 
     while (i < content.length) {
-      bool isStart = content[i] == "#" && (i == 0 || (!_isWordChar(content[i - 1]) && content[i - 1] != "#"));
+      bytes1 marker = content[i];
+      bool isStart = (marker == "#" || marker == "@") &&
+        (i == 0 || (!_isWordChar(content[i - 1]) && content[i - 1] != marker));
       if (!isStart) {
         i++;
         continue;
@@ -360,43 +378,63 @@ contract Social is Ownable {
       i = end;
 
       bool followedByNonAscii = end < content.length && uint8(content[end]) >= 0x80;
-      if (end == start || !hasLetter || followedByNonAscii) {
+      if (end == start || followedByNonAscii) {
         continue;
       }
-      if (end - start > MAX_HASHTAG_LENGTH) {
-        revert HashtagTooLong(end - start);
-      }
-
-      bytes memory name = new bytes(end - start);
-      for (uint j = 0; j < name.length; j++) {
-        bytes1 char = content[start + j];
-        name[j] = char >= "A" && char <= "Z" ? bytes1(uint8(char) + 32) : char;
-      }
-
+      bytes memory name = _lowercase(content, start, end);
       bytes32 hash = keccak256(name);
-      bool isDuplicate = false;
-      for (uint k = 0; k < count; k++) {
-        if (hashes[k] == hash) {
-          isDuplicate = true;
-          break;
+
+      if (marker == "#") {
+        if (!hasLetter) {
+          continue;
         }
+        if (name.length > MAX_HASHTAG_LENGTH) {
+          revert HashtagTooLong(name.length);
+        }
+        if (_contains(hashtagHashes, nbHashtags, hash)) {
+          continue;
+        }
+        if (nbHashtags == MAX_HASHTAGS_PER_POST) {
+          revert TooManyHashtags(nbHashtags + 1);
+        }
+        hashtagHashes[nbHashtags] = hash;
+        names[nbHashtags] = string(name);
+        nbHashtags++;
+      } else {
+        if (name.length > MAX_PSEUDO_LENGTH || _contains(mentions, nbMentions, hash)) {
+          continue;
+        }
+        if (nbMentions == MAX_MENTIONS_PER_POST) {
+          revert TooManyMentions(nbMentions + 1);
+        }
+        mentions[nbMentions] = hash;
+        nbMentions++;
       }
-      if (isDuplicate) {
-        continue;
-      }
-      if (count == MAX_HASHTAGS_PER_POST) {
-        revert TooManyHashtags(count + 1);
-      }
-      hashes[count] = hash;
-      names[count] = string(name);
-      count++;
     }
 
-    // Réduit le tableau au nombre de hashtags trouvés : la longueur d'un tableau en mémoire est
+    // Réduit les tableaux au nombre d'éléments trouvés : la longueur d'un tableau en mémoire est
     // son premier mot, et on ne fait que la diminuer.
     assembly {
-      mstore(names, count)
+      mstore(names, nbHashtags)
+      mstore(mentions, nbMentions)
     }
+  }
+
+  function _lowercase(bytes memory content, uint start, uint end) private pure returns (bytes memory name) {
+    name = new bytes(end - start);
+    for (uint j = 0; j < name.length; j++) {
+      bytes1 char = content[start + j];
+      name[j] = char >= "A" && char <= "Z" ? bytes1(uint8(char) + 32) : char;
+    }
+  }
+
+  function _contains(bytes32[] memory hashes, uint count, bytes32 hash) private pure returns (bool) {
+    for (uint k = 0; k < count; k++) {
+      if (hashes[k] == hash) {
+        return true;
+      }
+    }
+    return false;
   }
 
   function _pageSize(uint total, uint offset, uint limit) private pure returns (uint) {
