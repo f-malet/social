@@ -18,7 +18,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
 - Cinq contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)), `contracts/Donations.sol` (dons en SOC, voir [Contrat `Donations`](#contrat-donations-dons-en-soc)), `contracts/SocialToken.sol` et `contracts/Boosts.sol` (voir [Token SOC et trésorerie](#token-soc-et-trésorerie)). `contracts/mocks/MockUSDC.sol` sert seulement aux tests et à la chaîne locale.
-- Tests d'intégration TypeScript dans `test/` (228 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
+- Tests d'intégration TypeScript dans `test/` (242 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
 - Déploiement Ignition : un module par brique (`Social.ts`, `DM.ts`, `Token.ts` pour SocialToken et Boosts, `Donations.ts` qui réutilise `Token.ts`), et un module global par environnement : `Local.ts` (tout, MockUSDC compris, dans l'ordre Social, DM, MockUSDC, SocialToken, Boosts, Donations, pour des adresses fixes sur un nœud neuf ; utilisé par `npm run chain`) et `Deploy.ts` (Base Sepolia, Base ; adresse de l'USDC en paramètre). Détails dans le [README](README.md#comment-le-déploiement-est-organisé).
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
@@ -31,6 +31,7 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 | `MAX_REPLIES_PER_POST` | 65 535 | Nombre maximal de réponses à un post (`nbReplies` est un `uint16`) |
 | `MAX_HASHTAGS_PER_POST` | 5 | Nombre maximal de hashtags distincts dans un post |
 | `MAX_HASHTAG_LENGTH` | 32 | Longueur maximale d'un hashtag, `#` exclu |
+| `MAX_MENTIONS_PER_POST` | 3 | Nombre maximal de mentions distinctes dans un post |
 
 ### Données
 
@@ -98,6 +99,14 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 - Coût mesuré de `createPost` : sans hashtag 64 k gas, avec 2 hashtags déjà existants 133 k, avec 5 nouveaux hashtags 460 k (un nouveau hashtag ajoute son nom à `hashtags`). Sur Base, l'essentiel du coût reste les frais L1 liés à la taille de la transaction, inchangée.
 - Limite : un post masqué reste dans l'index de ses hashtags.
 
+**Mentions**
+- C'est aussi le contrat qui repère les `@pseudo` du texte, dans la même lecture que les hashtags (`_extractTags`), pour les posts comme pour les réponses.
+- Une mention commence par `@` en début de texte ou après un caractère qui n'est ni `[A-Za-z0-9_]` ni `@` (`bob@carol.com` et `@@bob` ne comptent pas), suivi de 1 à 12 caractères `[A-Za-z0-9_]`, comme un pseudo. Elle est ignorée si elle est plus longue ou collée à un caractère non ASCII (`@bobé`). Casse ignorée, doublons comptés une fois.
+- Pour chaque mention d'un pseudo inscrit (`pseudoOwners`), le contrat émet `Mentioned(postId, user)`. **Rien n'est stocké** : le front retrouve les mentions d'un compte en filtrant cet événement sur `user` (indexé). Un `@inconnu` n'émet rien.
+- 3 mentions distinctes au plus par post, pseudos inconnus compris (`TooManyMentions`) : le front peut ainsi bloquer avant la signature sans lire la chaîne.
+- Coût mesuré de `createPost` : sans mention 65 k gas (+0,8 k pour la lecture des `@`), avec 1 mention 72 k, avec 3 mentions dont une inconnue 97 k.
+- Se mentionner soi-même émet aussi l'événement. Un post masqué garde ses événements ; le front l'écarte.
+
 **Réponses**
 - Un seul niveau : un post est soit autonome, soit une réponse à un post autonome. Une réponse est un `Post` comme les autres (même tableau, même `PostCreated`, mêmes votes, retweets, hashtags, masquage et boosts), avec `isReply` et `parentId` en plus. Elle compte dans `nbPosts` de son auteur.
 - `replyToPost` refuse une réponse à une réponse (`CannotReplyToReply`) et à un post masqué (`CannotReplyToHiddenPost`). Le front, depuis une réponse, envoie l'id de son parent. On peut répondre à son propre post.
@@ -128,11 +137,11 @@ Le **texte d'un post n'est pas stocké** : il n'existe que dans l'événement `P
 
 ### Événements
 
-`AuthorRegistered`, `PostCreated`, `PostLiked`, `PostDisliked`, `PostReposted`, `PostHidden`, `AdminPromoted`, `AdminRevoked`.
+`AuthorRegistered`, `PostCreated`, `PostLiked`, `PostDisliked`, `PostReposted`, `PostHidden`, `AdminPromoted`, `AdminRevoked`, `Mentioned(postId indexed, user indexed)`.
 
 ### Erreurs personnalisées
 
-`NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `TooManyHashtags`, `HashtagTooLong`, `PostNotFound`, `AlreadyVoted`, `CannotRepostOwnPost`, `CannotRepostHiddenPost`, `AlreadyReposted`, `CannotVoteHiddenPost`, `CannotReplyToReply`, `CannotReplyToHiddenPost`, `TooManyReplies`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`.
+`NotRegistered`, `AlreadyRegistered`, `EmptyPseudo`, `PseudoTaken`, `InvalidPseudoCharacter`, `PseudoTooLong`, `EmptyPost`, `PostTooLong`, `TooManyHashtags`, `HashtagTooLong`, `TooManyMentions`, `PostNotFound`, `AlreadyVoted`, `CannotRepostOwnPost`, `CannotRepostHiddenPost`, `AlreadyReposted`, `CannotVoteHiddenPost`, `CannotReplyToReply`, `CannotReplyToHiddenPost`, `TooManyReplies`, `NotPostAuthorOrAdmin`, `AlreadyAdmin`, `NotAdmin`, `AlreadyHidden`.
 
 ### Contrat `DM` (messagerie privée)
 
@@ -240,7 +249,7 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 **Publication**
 - Formulaire accessible aux utilisateurs inscrits, avec compteur de caractères.
 - Limite de 160 caractères, post vide refusé.
-- Compteur « n/5 hashtags » dès qu'il y a un hashtag ; au-delà de 5 hashtags distincts ou avec un hashtag de plus de 32 caractères, un message s'affiche et « Publier » est désactivé. `src/lib/hashtags.ts` reprend exactement les règles du contrat.
+- Compteur « n/5 hashtags » dès qu'il y a un hashtag ; au-delà de 5 hashtags distincts ou avec un hashtag de plus de 32 caractères, un message s'affiche et « Publier » est désactivé. Même chose pour les mentions : compteur « n/3 mentions », blocage au-delà de 3. `src/lib/tags.ts` reprend exactement les règles du contrat.
 - Les erreurs du contrat sont traduites en messages lisibles.
 
 **Fil d'actualité**
@@ -255,7 +264,7 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 - États gérés : chargement, erreur de lecture (nœud local arrêté ?), fil vide.
 
 **Hashtags**
-- Dans le texte des posts, chaque hashtag est un lien vers `/tag/<nom>`, en gardant la casse écrite (`#Web3` mène à `/tag/web3`).
+- Dans le texte des posts, chaque hashtag est un lien vers `/tag/<nom>`, en gardant la casse écrite (`#Web3` mène à `/tag/web3`). De même, chaque mention mène au profil (`@Alice` → `/u/alice`) ; un `@inconnu` mène à « Profil introuvable », pour ne pas lire la chaîne à chaque mention.
 - Page `/tag/<nom>`, insensible à la casse : `getHashtagPosts(nom, offset, 10)` donne les ids par pages de 10, du plus récent au plus ancien (« Voir plus »), puis le texte et les compteurs sont lus comme pour le fil. Les posts masqués sont écartés. Un nom invalide (`/tag/café`, `/tag/2026`) affiche « Hashtag invalide » sans lecture. Rafraîchissement toutes les minutes et après une publication.
 - Page **Tendances** (`/trends`, lien dans le header) : les 5 hashtags les plus utilisés sur 7 jours. Lecture de la liste (`getHashtags` par pages de 100), puis `countHashtagPostsSince(nom, heure du dernier bloc − 7 jours)` pour chacun, en parallèle. L'heure de référence est celle du dernier bloc, comme dans le contrat. À égalité, le hashtag créé le plus récemment passe devant.
 - Limite connue : un post masqué compte dans les tendances, et dans le compteur 💬 de son parent.
@@ -290,7 +299,9 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 **Profil**
 - Page `/u/<pseudo>`, insensible à la casse : le pseudo de l'URL est résolu avec `getAuthorByPseudo`. Pseudo mal formé ou libre : « Profil introuvable ».
 - En-tête : pseudo (avec sa casse réelle, lu via `authors`), adresse raccourcie, nombre de posts, et bouton « Envoyer un message » (`/messages?to=…`) sauf sur son propre profil.
-- Section « Posts et retweets » : les entrées de l'auteur par pages de 10 (« Voir plus »), du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter` (tous deux indexés), puis lecture des posts concernés. Mêmes cartes que le fil (votes, retweet, lien ✉️), rafraîchissement toutes les minutes.
+- Deux onglets : **Posts et retweets** (par défaut) et **Mentions**.
+- Onglet « Posts et retweets » : les entrées de l'auteur par pages de 10 (« Voir plus »), du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter` (tous deux indexés), puis lecture des posts concernés. Mêmes cartes que le fil (votes, retweet, lien ✉️), rafraîchissement toutes les minutes.
+- Onglet « Mentions » : les posts et réponses qui citent ce compte, par pages de 10 (« Voir plus »), du plus récent au plus ancien : événements `Mentioned` filtrés sur `user`, puis lecture des posts. Les posts masqués sont écartés. Public sur tous les profils, comme les dons. Vide : « Personne n'a encore mentionné @x. ».
 - Lien « Mon profil » dans le header, visible quand le compte connecté est inscrit.
 
 **Dons**

@@ -8,7 +8,7 @@ Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/
 
 Cinq contrats :
 
-- `Social` : profils, posts, réponses, hashtags, votes, retweets et modération ;
+- `Social` : profils, posts, réponses, hashtags, mentions, votes, retweets et modération ;
 - `DM` : messagerie privée chiffrée de bout en bout ;
 - `Donations` : dons en SOC d'un auteur à un autre, une commission (5 % au départ, réglable par l'owner jusqu'à 50 %) brûlée au profit de la trésorerie ;
 - `SocialToken` : le token SOC, acheté et revendu en USDC à prix fixe (1 SOC = 0,001 USDC) ;
@@ -277,6 +277,13 @@ On peut répondre à un post, sur un seul niveau : une réponse est rattachée �
 - Une réponse est un post comme les autres pour le contrat `Social` (votes, retweets, hashtags), avec l'id de son parent. Le parent garde la liste de ses réponses (`getReplies`).
 - Si le parent est masqué, ses réponses sont considérées comme masquées : plus de votes, de retweets ni de boost.
 - Dans le front, les réponses ne sont pas dans le fil : le bouton 💬 d'un post les déplie sous lui, avec le formulaire pour répondre. Elles apparaissent aussi dans le profil, sur les pages de hashtag et sur la page du post (`/post/<id>`, lien sur son id).
+
+## Mentions
+
+Un post peut citer jusqu'à 3 comptes avec `@pseudo` (casse ignorée).
+
+- C'est le contrat `Social` qui repère les mentions dans le texte. Pour chaque pseudo inscrit, il émet l'événement `Mentioned(postId, user)` ; rien n'est stocké.
+- Dans le front, les mentions sont cliquables et mènent au profil. Chaque profil a un onglet **Mentions** qui liste les posts qui le citent (lus dans ces événements).
 
 ## Tests des contrats
 
