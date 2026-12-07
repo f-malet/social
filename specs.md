@@ -499,7 +499,6 @@ On brûle des SOC pour afficher un tweet en haut du fil pendant une durée donn�
 | `boost(postId)` | Inscrit sur Social | Brûle `boostPrice` SOC de l'appelant (`burnFrom`, après `approve`) et prolonge la mise en avant |
 | `boostWithPermit(postId, deadline, v, r, s)` | Inscrit sur Social | Même chose avec une signature `permit` du SOC : une seule transaction (`permit` dans un `try/catch`, contre le front-running) |
 | `getActiveBoosts()` | Lecture | Les tweets en avant (3 au plus), sans les expirés ni les masqués, celui qui finit le plus tard d'abord |
-| `nextFreeSlotAt()` | Lecture | 0 si une place est libre, sinon la date où la première se libère |
 | `setBoostPrice(price)` | Owner | Change le prix, entre 100 et 5 000 SOC |
 | `setBoostDuration(duration)` | Owner | Change la durée, entre 12 h et 7 jours |
 
@@ -507,7 +506,7 @@ On brûle des SOC pour afficher un tweet en haut du fil pendant une durée donn�
 - Le tweet doit exister et ne pas être masqué. On peut mettre en avant le tweet de quelqu'un d'autre, ou le sien.
 - **100 % des SOC sont brûlés, rien ne va à l'auteur du tweet.** L'USDC qui les garantissait devient de l'excédent : c'est le revenu de la trésorerie.
 - `boostedUntil = max(maintenant, boostedUntil) + boostDuration` : remettre en avant un tweet déjà en avant prolonge sa durée.
-- **Places limitées** : un tweet déjà en avant garde sa place et peut toujours être prolongé. Sinon il prend la première place libre ; une place est libre quand sa mise en avant a expiré ou que son tweet a été masqué. Si les 3 places sont prises, `BoostSlotsFull(availableAt)` donne la date où la première se libère, et rien n'est prélevé.
+- **Places limitées** : un tweet déjà en avant garde sa place et peut toujours être prolongé. Sinon il prend la première place libre ; une place est libre quand sa mise en avant a expiré ou que son tweet a été masqué. Si les 3 places sont prises, le contrat refuse avec `BoostSlotsFull()`, et rien n'est prélevé.
 - Ordre checks-effects-interactions : `boostedUntil`, la place et l'event sont écrits avant `burnFrom`. Sans autorisation ou sans assez de SOC, `burnFrom` revert et tout est annulé.
 
 **Réglages de l'owner**
@@ -523,7 +522,7 @@ On brûle des SOC pour afficher un tweet en haut du fil pendant une durée donn�
 
 **Événements** : `PostBoosted(postId indexed, by indexed, until)`, `BoostPriceChanged(oldPrice, newPrice)`, `BoostDurationChanged(oldDuration, newDuration)`.
 
-**Erreurs** : `NotRegistered(user)`, `PostNotFound(id)`, `CannotBoostHiddenPost(id)`, `BoostPriceOutOfRange(price, min, max)`, `BoostDurationOutOfRange(duration, min, max)`, `OwnableUnauthorizedAccount(account)`. Autorisation ou solde insuffisants : erreurs `ERC20InsufficientAllowance` / `ERC20InsufficientBalance` du SOC.
+**Erreurs** : `NotRegistered(user)`, `PostNotFound(id)`, `CannotBoostHiddenPost(id)`, `BoostPriceOutOfRange(price, min, max)`, `BoostDurationOutOfRange(duration, min, max)`, `BoostSlotsFull()`, `OwnableUnauthorizedAccount(account)`. Autorisation ou solde insuffisants : erreurs `ERC20InsufficientAllowance` / `ERC20InsufficientBalance` du SOC.
 
 ### Dons en SOC
 
@@ -542,7 +541,7 @@ Les adresses de l'USDC (le mock en local, celui de Circle ailleurs), de `SocialT
 
 - **Header** : solde en SOC.
 - **Page portefeuille** : soldes USDC et SOC, achat (montant en USDC, équivalent en SOC affiché, via `permit`) et rachat (montant en SOC, équivalent en USDC affiché).
-- **Fil** : les tweets renvoyés par `getActiveBoosts()` (contenu lu dans `Social`) s'affichent en tête avec un badge « Mis en avant » et un fond teinté. Au clic sur 🚀, avant toute signature, le front lit `nextFreeSlotAt` et `boostedUntil` : si les 3 places sont prises et que le tweet n'est pas déjà en avant, il refuse et donne la date où une place se libère (« réessaie plus tard » s'il ne la connaît pas). Sur chaque tweet, un bouton 🚀 via `permit` : une signature, puis une transaction. Le prix et la durée affichés sont lus dans `Boosts` (`useBoostSettings`).
+- **Fil** : les tweets renvoyés par `getActiveBoosts()` (contenu lu dans `Social`) s'affichent en tête avec un badge « Mis en avant » et un fond teinté. Si les 3 places sont prises, le refus du contrat s'affiche sous le bouton : « Les 3 places de mise en avant sont prises. Réessaie plus tard. ». Sur chaque tweet, un bouton 🚀 via `permit` : une signature, puis une transaction. Le prix et la durée affichés sont lus dans `Boosts` (`useBoostSettings`).
 - **Administration** (`/admin`, owner seulement) : bloc « Mises en avant » qui affiche le prix et la durée, avec un champ et un bouton pour chacun (prix en SOC entiers, durée en heures entières), bornes vérifiées avant l'envoi.
 - **Trésorerie** (owner seulement) : réserve, excédent et formulaire de retrait.
 
