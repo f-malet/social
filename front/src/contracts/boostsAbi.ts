@@ -59,13 +59,7 @@ export const boostsAbi = [
     "type": "error"
   },
   {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "availableAt",
-        "type": "uint256"
-      }
-    ],
+    "inputs": [],
     "name": "BoostSlotsFull",
     "type": "error"
   },
@@ -398,19 +392,6 @@ export const boostsAbi = [
         "internalType": "struct Boosts.Boost[]",
         "name": "",
         "type": "tuple[]"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "nextFreeSlotAt",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
       }
     ],
     "stateMutability": "view",

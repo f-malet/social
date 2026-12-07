@@ -3,7 +3,6 @@ import {
   ContractFunctionRevertedError,
   UserRejectedRequestError,
 } from "viem";
-import { boostSlotsFullMessage } from "@/lib/boostSlots";
 
 const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   NotRegistered: "Tu dois d'abord t'inscrire.",
@@ -52,6 +51,7 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   CannotBoostHiddenPost: "Ce post a été masqué, il ne peut plus être mis en avant.",
   BoostPriceOutOfRange: "Le prix doit être compris entre 100 et 5 000 SOC.",
   BoostDurationOutOfRange: "La durée doit être comprise entre 12 heures et 7 jours.",
+  BoostSlotsFull: "Les 3 places de mise en avant sont prises. Réessaie plus tard.",
   ERC20InsufficientBalance: "Solde insuffisant.",
   ERC20InsufficientAllowance:
     "Autorisation refusée par le contrat USDC (signature invalide ou expirée).",
@@ -73,10 +73,6 @@ export function getContractErrorMessage(error: Error): string {
     return cause instanceof ContractFunctionRevertedError;
   });
   if (revert instanceof ContractFunctionRevertedError && revert.data) {
-    // La seule erreur dont le message dépend de son argument : la date où une place se libère.
-    if (revert.data.errorName === "BoostSlotsFull") {
-      return boostSlotsFullMessage(revert.data.args?.[0] as bigint | undefined);
-    }
     const message = CONTRACT_ERROR_MESSAGES[revert.data.errorName];
     if (message) {
       return message;
