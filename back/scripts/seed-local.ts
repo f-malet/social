@@ -121,6 +121,32 @@ console.log(
   `Hashtags: ${hashtags.map((name, index) => `#${name} (${hashtagCounts[index]} posts)`).join(", ")}`,
 );
 
+// Abonnements, seulement si la chaîne a été déployée avec ignition/modules/Local.ts. Bob ne suit
+// personne : son onglet Abonnements montre le message d'accueil.
+const followsAddress = addresses["LocalModule#Follows"];
+
+if (!followsAddress) {
+  console.log("Follows not deployed (deploy ignition/modules/Local.ts): follows seeding skipped");
+} else {
+  const follows = await ethers.getContractAt("Follows", followsAddress);
+  const followPairs = [
+    { signer: alice, followed: bob },
+    { signer: carol, followed: alice },
+    { signer: carol, followed: bob },
+  ];
+  for (const { signer, followed } of followPairs) {
+    await (await follows.connect(signer).follow(followed.address)).wait();
+  }
+  const counts = await Promise.all(
+    authors.map(({ signer }) =>
+      Promise.all([follows.followersCount(signer.address), follows.followingCount(signer.address)]),
+    ),
+  );
+  console.log(
+    `Follows: ${authors.map(({ pseudo }, index) => `@${pseudo} ${counts[index][0]} followers / ${counts[index][1]} following`).join(", ")}`,
+  );
+}
+
 // SOC, mises en avant et dons, seulement si la chaîne a été déployée avec ignition/modules/Local.ts.
 const usdcAddress = addresses["LocalModule#MockUSDC"];
 const tokenAddress = addresses["LocalModule#SocialToken"];

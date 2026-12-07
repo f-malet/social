@@ -15,6 +15,7 @@ const CONTRACTS = {
   SocialToken: "socialToken",
   Boosts: "boosts",
   Donations: "donations",
+  Follows: "follows",
   MockUSDC: "usdc",
 };
 

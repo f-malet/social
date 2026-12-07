@@ -6,6 +6,7 @@ const contracts = [
   { name: "Donations", exportName: "donationsAbi", output: "donationsAbi.ts" },
   { name: "SocialToken", exportName: "socialTokenAbi", output: "socialTokenAbi.ts" },
   { name: "Boosts", exportName: "boostsAbi", output: "boostsAbi.ts" },
+  { name: "Follows", exportName: "followsAbi", output: "followsAbi.ts" },
   // Sert aussi pour l'USDC de Circle sur les vrais réseaux : le front n'appelle que des fonctions
   // ERC-20 et permit standard, plus mint sur la chaîne locale.
   { name: "MockUSDC", path: "mocks/MockUSDC.sol", exportName: "usdcAbi", output: "usdcAbi.ts" },
