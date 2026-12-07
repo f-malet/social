@@ -33,6 +33,7 @@ export function VoteButtons({ post }: { post: FeedPost }) {
     if (receipt.isSuccess) {
       queryClient.invalidateQueries({ queryKey: ["feed"] });
       queryClient.invalidateQueries({ queryKey: ["author-posts"] });
+      queryClient.invalidateQueries({ queryKey: ["following-feed"] });
       queryClient.invalidateQueries({ queryKey: ["mention-posts"] });
       queryClient.invalidateQueries({ queryKey: ["hashtag-posts"] });
       queryClient.invalidateQueries({ queryKey: ["post-thread"] });

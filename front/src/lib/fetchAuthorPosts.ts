@@ -9,6 +9,7 @@ import {
 } from "@/lib/feedEntries";
 import { FEED_SIZE } from "@/lib/fetchFeed";
 import { fetchPostsByIds } from "@/lib/fetchPostsByIds";
+import { fetchPseudos } from "@/lib/fetchPseudos";
 import type { FeedItem } from "@/types/FeedItem";
 import { getLogsInRanges } from "@/lib/getLogsInRanges";
 
@@ -18,19 +19,31 @@ export type AuthorPostsPage = {
 };
 
 // Une page des posts et retweets d'un auteur, le plus récent d'abord ; sans curseur, la première.
-// `author` est indexé dans PostCreated et `reposter` dans PostReposted.
 export async function fetchAuthorPostsPage(
   publicClient: PublicClient,
   author: Address,
   pseudo: string,
   cursor: EntryCursor | null,
 ): Promise<AuthorPostsPage> {
+  return fetchAccountsPostsPage(publicClient, [author], cursor, new Map([[author, pseudo]]));
+}
+
+// Une page des posts et retweets de plusieurs comptes à la fois (le fil Abonnements), le plus
+// récent d'abord. `author` est indexé dans PostCreated et `reposter` dans PostReposted : une liste
+// d'adresses y est un « ou », lu en une seule requête par tranche de blocs. Sans `knownPseudos`, on
+// lit le pseudo des seuls auteurs de retweets de la page.
+export async function fetchAccountsPostsPage(
+  publicClient: PublicClient,
+  accounts: Address[],
+  cursor: EntryCursor | null,
+  knownPseudos?: Map<Address, string>,
+): Promise<AuthorPostsPage> {
   const [createdLogs, repostedLogs] = await Promise.all([
     getLogsInRanges(publicClient, socialDeployBlock, (fromBlock, toBlock) =>
       publicClient.getContractEvents({
         ...socialContract,
         eventName: "PostCreated",
-        args: { author },
+        args: { author: accounts },
         fromBlock,
         toBlock,
       }),
@@ -39,7 +52,7 @@ export async function fetchAuthorPostsPage(
       publicClient.getContractEvents({
         ...socialContract,
         eventName: "PostReposted",
-        args: { reposter: author },
+        args: { reposter: accounts },
         fromBlock,
         toBlock,
       }),
@@ -56,7 +69,7 @@ export async function fetchAuthorPostsPage(
     })),
     ...repostedLogs.map((log) => ({
       id: log.args.id as bigint,
-      reposter: author,
+      reposter: log.args.reposter as Address,
       timestamp: log.args.timestamp ?? 0n,
       blockNumber: log.blockNumber,
       logIndex: log.logIndex,
@@ -71,9 +84,13 @@ export async function fetchAuthorPostsPage(
       ? { blockNumber: last.blockNumber, logIndex: last.logIndex }
       : null;
 
-  const postById = await fetchPostsByIds(
-    publicClient,
-    entries.map((entry) => entry.id),
-  );
-  return { items: toFeedItems(entries, postById, new Map([[author, pseudo]])), nextCursor };
+  const reposters = entries.flatMap((entry) => (entry.reposter ? [entry.reposter] : []));
+  const [postById, pseudoByReposter] = await Promise.all([
+    fetchPostsByIds(
+      publicClient,
+      entries.map((entry) => entry.id),
+    ),
+    knownPseudos ?? fetchPseudos(publicClient, reposters),
+  ]);
+  return { items: toFeedItems(entries, postById, pseudoByReposter), nextCursor };
 }

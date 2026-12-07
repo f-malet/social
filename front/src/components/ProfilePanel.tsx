@@ -11,9 +11,7 @@ import { Avatar } from "@/components/Avatar";
 import { AvatarEditor } from "@/components/AvatarEditor";
 import { DonationPanel } from "@/components/DonationPanel";
 import { FollowButton } from "@/components/FollowButton";
-import { dedupeFeedItems, FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
-import { LoadMoreButton } from "@/components/LoadMoreButton";
-import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
+import { PostList } from "@/components/PostList";
 import { followsContract } from "@/config/followsContract";
 import { socialContract } from "@/config/socialContract";
 import { useAuthorPosts } from "@/hooks/useAuthorPosts";
@@ -21,55 +19,15 @@ import { useMentionPosts } from "@/hooks/useMentionPosts";
 import { PSEUDO_PATTERN } from "@/lib/pseudoRules";
 import { shortAddress } from "@/lib/shortAddress";
 import { getReadErrorMessage } from "@/lib/getReadErrorMessage";
-import { FeedSkeleton } from "@/components/FeedSkeleton";
-
-type FeedQuery = ReturnType<typeof useAuthorPosts> | ReturnType<typeof useMentionPosts>;
-
-// Le rendu commun aux onglets Posts et Mentions : chargement, erreur, liste et « Voir plus ».
-function PostList({ posts, emptyText }: { posts: FeedQuery; emptyText: string }) {
-  if (posts.isPending) {
-    return <FeedSkeleton />;
-  }
-
-  if (posts.data === undefined) {
-    return <p className="text-danger">{getReadErrorMessage(posts.error)}</p>;
-  }
-
-  const items = dedupeFeedItems(posts.data.pages.flatMap((page) => page.items));
-
-  if (items.length === 0 && !posts.hasNextPage) {
-    return <p className="text-muted">{emptyText}</p>;
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <RefreshErrorNotice error={posts.isFetchNextPageError ? null : posts.error} />
-      <ul className="flex flex-col gap-3">
-        {items.map((item) => (
-          <li key={getFeedItemKey(item)}>
-            <FeedItemCard item={item} />
-          </li>
-        ))}
-      </ul>
-      <LoadMoreButton
-        hasNextPage={posts.hasNextPage}
-        isFetchingNextPage={posts.isFetchingNextPage}
-        isFetchNextPageError={posts.isFetchNextPageError}
-        error={posts.error}
-        fetchNextPage={() => posts.fetchNextPage()}
-      />
-    </div>
-  );
-}
 
 function AuthorPosts({ author, pseudo }: { author: Address; pseudo: string }) {
   const posts = useAuthorPosts(author, pseudo);
-  return <PostList posts={posts} emptyText="Aucun post pour l'instant." />;
+  return <PostList posts={posts} empty="Aucun post pour l'instant." />;
 }
 
 function MentionPosts({ user, pseudo }: { user: Address; pseudo: string }) {
   const posts = useMentionPosts(user);
-  return <PostList posts={posts} emptyText={`Personne n'a encore mentionné @${pseudo}.`} />;
+  return <PostList posts={posts} empty={`Personne n'a encore mentionné @${pseudo}.`} />;
 }
 
 type Tab = "posts" | "mentions";
