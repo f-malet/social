@@ -80,17 +80,34 @@ Les étapes 1 à 6 se font à chaque déploiement. Les étapes 7 à 10 (Alchemy 
 
 **`sync-abi` ou `sync-deployments`** (les deux depuis `front/`) : `npm run sync-abi` suit les changements de **code** des contrats (fonction, event, erreur) et met à jour `src/contracts/*Abi.ts`, le « comment appeler » ; `npm run sync-deployments` suit les **déploiements** et met à jour `src/config/deployments.ts`, le « où sont les contrats ». Ordre quand on modifie un contrat : contrat et tests, `npx hardhat test`, `npm run sync-abi`, adapter le front ; puis, pour la mise en ligne, déployer et `npm run sync-deployments`.
 
-### Pièges rencontrés le 2026-12-07
+### Pièges rencontrés (2026-12-07 et 2026-12-08)
 
 | Symptôme | Cause | Solution |
 |---|---|---|
 | Le déploiement s'arrête aussitôt sur `statusCode: 403` venant de `base-sepolia.g.alchemy.com` | `BASE_SEPOLIA_RPC_URL` utilise la clé de l'app Alchemy du front, limitée aux domaines `social-rho-rose.vercel.app` et `localhost`. Hardhat n'envoie pas d'en-tête `Origin`, donc Alchemy refuse | Ce jour-là : retirer les domaines le temps du déploiement, puis les remettre aussitôt. Solution durable : une app Alchemy « Social déploiement » sans restriction, dont la clé ne vit que dans le keystore |
 | Photo de profil refusée : « Impossible de lire la blockchain, réessaie plus tard. » | `RPC_URL_SERVER` contenait l'endpoint Base Mainnet, choix par défaut d'Alchemy. Le contrat `Social` n'existe pas sur ce réseau | Copier l'endpoint **Base Sepolia** de l'app Social serveur, le remettre dans Vercel, puis redéployer à la main |
 | Vercel affiche « A new deployment is needed for changes to take effect » | Une variable a changé sans nouveau build | Deployments → ⋯ → Redeploy. L'adresse interne du build change, l'adresse publique reste la même |
+| (2026-12-08) Le déploiement démarre puis s'arrête sur `403` au milieu des contrats | Les domaines venaient d'être retirés : le réglage Alchemy met quelques minutes à s'appliquer sur tous ses serveurs | Attendre 2 à 3 minutes et relancer **exactement la même commande**, sans toucher à `chain-84532/` : Ignition reprend où il s'était arrêté |
 
 Pour tester l'endpoint serveur sans l'afficher : `read -s URL`, coller l'endpoint, puis un `curl` en `eth_call` sur `authors(adresse)` du contrat `Social`. Un `"result"` prouve que la clé et le réseau sont bons.
 
-## Déploiement Base Sepolia (2026-12-07)
+## Déploiement Base Sepolia (2026-12-08)
+
+Redéploiement complet pour les abonnements (nouveau contrat `Follows`) et la simplification de `Boosts` (plus de `nextFreeSlotAt`). Fait avec `Deploy.ts` et `--verify` ; le premier essai s'est arrêté sur un 403 Alchemy, la même commande relancée a terminé. Les contrats sont vérifiés sur Basescan (`Social`, identique à celui du 2026-12-07, y est reconnu comme « Similar Match »). Owner de `Social` et `SocialToken` : le même compte de déploiement.
+
+| Contrat | Adresse | Bloc |
+|---|---|---|
+| Social | [`0x01451bf388E32a49ce1D280fc2F942889B8006Bb`](https://sepolia.basescan.org/address/0x01451bf388E32a49ce1D280fc2F942889B8006Bb#code) | 68 813 391 |
+| SocialToken | [`0xF64BE3835bc134233b2dc5383b96674Ca17CcD13`](https://sepolia.basescan.org/address/0xF64BE3835bc134233b2dc5383b96674Ca17CcD13#code) | 68 815 597 |
+| DM | [`0x7441AbE5E610E04b08f948f7823f263f09725D81`](https://sepolia.basescan.org/address/0x7441AbE5E610E04b08f948f7823f263f09725D81#code) | 68 815 605 |
+| Follows | [`0xEb3EeedC324C7495e34BFacCd7882d4710c366a1`](https://sepolia.basescan.org/address/0xEb3EeedC324C7495e34BFacCd7882d4710c366a1#code) | 68 815 608 |
+| Boosts | [`0xC75B7A8A66C0396E0BD849D765E3472c83ed7f02`](https://sepolia.basescan.org/address/0xC75B7A8A66C0396E0BD849D765E3472c83ed7f02#code) | 68 815 614 |
+| Donations | [`0xDcD98b09E886af26C8F72351d944a689d421f5a6`](https://sepolia.basescan.org/address/0xDcD98b09E886af26C8F72351d944a689d421f5a6#code) | 68 815 624 |
+| USDC (Circle, pas déployé par nous) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` | |
+
+Testé en ligne : abonnement entre deux comptes, compteurs du profil, onglet Abonnements.
+
+## Déploiement Base Sepolia (2026-12-07, remplacé le 2026-12-08)
 
 Redéploiement pour les photos de profil (`Social`) et la limite de 3 mises en avant (`Boosts`). Fait avec `Deploy.ts` et `--verify` ; les 5 contrats sont vérifiés sur Basescan. Owner de `Social` et `SocialToken` : le même compte de déploiement.
 
@@ -104,6 +121,8 @@ Redéploiement pour les photos de profil (`Social`) et la limite de 3 mises en a
 | USDC (Circle, pas déployé par nous) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` | |
 
 Testé en ligne le même soir : inscription, post, photo de profil, achat de SOC.
+
+Ces contrats restent sur la chaîne, mais le site ne les lit plus ; leur dossier Ignition est dans l'historique Git.
 
 ## Déploiement Base Sepolia (2026-12-02, remplacé le 2026-12-07)
 
