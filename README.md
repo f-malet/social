@@ -322,3 +322,7 @@ cd back
 npx hardhat test
 ```
 
+
+## Licence
+
+MIT, voir [LICENSE](LICENSE). Les contrats portent la même licence (`SPDX-License-Identifier: MIT`).
