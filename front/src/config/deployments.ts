@@ -32,24 +32,28 @@ export const deployments = {
   },
   "84532": {
     "social": {
-      "address": "0xB1cF0B7F0e56B9fC5355d95350eB54Cabca4B47d",
-      "block": 68782231
+      "address": "0x01451bf388E32a49ce1D280fc2F942889B8006Bb",
+      "block": 68813391
     },
     "socialToken": {
-      "address": "0x7791bAF40A4F226970Ba5a2bE8b0580C6F46B6F0",
-      "block": 68782234
+      "address": "0xF64BE3835bc134233b2dc5383b96674Ca17CcD13",
+      "block": 68815597
     },
     "dm": {
-      "address": "0x221ac3D3cc50BfB6517f8E8C0B822cf9D4f7BCaC",
-      "block": 68782245
+      "address": "0x7441AbE5E610E04b08f948f7823f263f09725D81",
+      "block": 68815605
+    },
+    "follows": {
+      "address": "0xEb3EeedC324C7495e34BFacCd7882d4710c366a1",
+      "block": 68815608
     },
     "boosts": {
-      "address": "0x5EaF4467DeD42b9E6667118AEf77d8f4f5B9AB59",
-      "block": 68782248
+      "address": "0xC75B7A8A66C0396E0BD849D765E3472c83ed7f02",
+      "block": 68815614
     },
     "donations": {
-      "address": "0x312a5843FD8D0c08D33eb5Aae7886A85A236CEa4",
-      "block": 68782256
+      "address": "0xDcD98b09E886af26C8F72351d944a689d421f5a6",
+      "block": 68815624
     },
     "usdc": {
       "address": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",

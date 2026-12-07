@@ -1,0 +1,49 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_34-f34d3073721c920e5ef84db521570f899bf01eee",
+  "solcVersion": "0.8.34",
+  "solcLongVersion": "0.8.34+commit.80d5c536",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.19.0"
+  },
+  "userSourceNameMap": {
+    "contracts/Follows.sol": "project/contracts/Follows.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "osaka",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/Follows.sol": {
+        "content": "// SPDX-License-Identifier: UNLICENSED\npragma solidity ^0.8.34;\n\nerror NotRegistered(address user);\nerror CannotFollowSelf();\nerror AlreadyFollowing(address user);\nerror NotFollowing(address user);\nerror TooManyFollowing(uint max);\n\n// Le fil « Abonnements » lit les posts de tous les comptes suivis en une requête : la liste reste bornée.\nuint constant MAX_FOLLOWING = 100;\n\nevent Followed(address indexed follower, address indexed followed);\nevent Unfollowed(address indexed follower, address indexed followed);\n\ninterface ISocial {\n  function authors(address user) external view returns (string memory pseudo, bool exists, uint nbPosts);\n}\n\n// Abonnements entre comptes (le graphe social), à part de Social comme DM : Social ne sert qu'à\n// vérifier que les deux comptes sont inscrits.\ncontract Follows {\n  ISocial public immutable social;\n\n  mapping(address => address[]) following;\n  // Position dans following[follower], plus 1 : 0 veut dire « ne suit pas ».\n  mapping(address => mapping(address => uint)) followingPosition;\n  mapping(address => uint) public followersCount;\n\n  constructor(address socialAddress) {\n    social = ISocial(socialAddress);\n  }\n\n  function follow(address user) external {\n    _requireRegistered(msg.sender);\n    _requireRegistered(user);\n    if (user == msg.sender) {\n      revert CannotFollowSelf();\n    }\n    if (followingPosition[msg.sender][user] != 0) {\n      revert AlreadyFollowing(user);\n    }\n    address[] storage list = following[msg.sender];\n    if (list.length >= MAX_FOLLOWING) {\n      revert TooManyFollowing(MAX_FOLLOWING);\n    }\n\n    list.push(user);\n    followingPosition[msg.sender][user] = list.length;\n    followersCount[user]++;\n    emit Followed(msg.sender, user);\n  }\n\n  // Pas de vérification d'inscription : on peut toujours se désabonner.\n  function unfollow(address user) external {\n    uint position = followingPosition[msg.sender][user];\n    if (position == 0) {\n      revert NotFollowing(user);\n    }\n\n    // Le dernier de la liste prend la place du compte retiré : suppression sans boucle.\n    address[] storage list = following[msg.sender];\n    address last = list[list.length - 1];\n    list[position - 1] = last;\n    followingPosition[msg.sender][last] = position;\n    list.pop();\n    delete followingPosition[msg.sender][user];\n    followersCount[user]--;\n    emit Unfollowed(msg.sender, user);\n  }\n\n  function isFollowing(address follower, address user) external view returns (bool) {\n    return followingPosition[follower][user] != 0;\n  }\n\n  function followingCount(address follower) external view returns (uint) {\n    return following[follower].length;\n  }\n\n  // Au plus MAX_FOLLOWING adresses : renvoyées en une fois, sans pagination.\n  function getFollowing(address follower) external view returns (address[] memory) {\n    return following[follower];\n  }\n\n  function _requireRegistered(address user) private view {\n    (, bool exists, ) = social.authors(user);\n    if (!exists) {\n      revert NotRegistered(user);\n    }\n  }\n}\n"
+      }
+    }
+  }
+}
