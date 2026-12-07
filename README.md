@@ -6,15 +6,16 @@ Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/
 
 **Démo en ligne** : https://social-rho-rose.vercel.app (Base Sepolia, contrats listés dans [deploiement.md](deploiement.md#déploiement-base-sepolia-2026-12-02)).
 
-Cinq contrats :
+Six contrats :
 
 - `Social` : profils, posts, réponses, hashtags, mentions, votes, retweets et modération ;
 - `DM` : messagerie privée chiffrée de bout en bout ;
+- `Follows` : abonnements entre comptes (100 au plus par compte) ;
 - `Donations` : dons en SOC d'un auteur à un autre, une commission (5 % au départ, réglable par l'owner jusqu'à 50 %) brûlée au profit de la trésorerie ;
 - `SocialToken` : le token SOC, acheté et revendu en USDC à prix fixe (1 SOC = 0,001 USDC) ;
 - `Boosts` : met un tweet en avant contre des SOC brûlés (24 h pour 100 SOC au déploiement ; l'owner règle le prix entre 100 et 5 000 SOC et la durée entre 12 h et 7 jours).
 
-`DM`, `Donations` et `Boosts` lisent `Social` pour vérifier que l'utilisateur est inscrit, et se déploient donc après lui. `SocialToken` a besoin de l'adresse d'un contrat USDC : un faux USDC (`MockUSDC`) en local, l'USDC de Circle sur Base Sepolia et Base.
+`DM`, `Follows`, `Donations` et `Boosts` lisent `Social` pour vérifier que l'utilisateur est inscrit, et se déploient donc après lui. `SocialToken` a besoin de l'adresse d'un contrat USDC : un faux USDC (`MockUSDC`) en local, l'USDC de Circle sur Base Sepolia et Base.
 
 ## Le token SOC dans le front
 
@@ -36,7 +37,7 @@ Les contrats se déploient avec Hardhat Ignition. Chaque contrat a son petit mod
 
 | Module | Rôle |
 | --- | --- |
-| `Social.ts`, `DM.ts`, `Token.ts`, `Donations.ts` | Un module par brique. `Token.ts` déploie `SocialToken` et `Boosts` et reçoit l'adresse de l'USDC en paramètre (`usdc`) ; `Donations.ts` s'appuie sur `Token.ts`. |
+| `Social.ts`, `DM.ts`, `Follows.ts`, `Token.ts`, `Donations.ts` | Un module par brique. `Token.ts` déploie `SocialToken` et `Boosts` et reçoit l'adresse de l'USDC en paramètre (`usdc`) ; `Donations.ts` s'appuie sur `Token.ts`. |
 | `Local.ts` | **Chaîne locale.** Déploie tout, `MockUSDC` compris, en une commande. |
 | `Deploy.ts` | **Vrais réseaux** (Base Sepolia, Base). Même module pour tous : seul le fichier de paramètres change, avec l'adresse de l'USDC de Circle sur ce réseau. |
 
@@ -305,6 +306,14 @@ Un post peut citer jusqu'à 3 comptes avec `@pseudo` (casse ignorée).
 
 - C'est le contrat `Social` qui repère les mentions dans le texte. Pour chaque pseudo inscrit, il émet l'événement `Mentioned(postId, user)` ; rien n'est stocké.
 - Dans le front, les mentions sont cliquables et mènent au profil. Chaque profil a un onglet **Mentions** qui liste les posts qui le citent (lus dans ces événements).
+
+## Abonnements
+
+On peut suivre jusqu'à 100 comptes, et se désabonner à tout moment.
+
+- Les abonnements sont dans un contrat à part, `Follows`, qui lit `Social` pour vérifier les inscriptions. `Social` approche de la taille maximale d'un contrat (19,2 Ko sur 24 Ko), et un contrat déployé ne se modifie pas : on étend l'application en ajoutant un contrat à côté.
+- Sur chaque profil : « X abonnés · Y abonnements » et un bouton **Suivre** (« Abonné », « Se désabonner » au survol).
+- Sur l'accueil, deux onglets : **Tous**, le fil chronologique de tout le monde, sans algorithme, et **Abonnements**, les posts et retweets des comptes suivis.
 
 ## Tests des contrats
 

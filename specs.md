@@ -17,9 +17,9 @@ Ce document décrit ce qui est réellement implémenté, séparé entre le back 
 ### Stack
 
 - Hardhat 3, Solidity ^0.8.34, OpenZeppelin v5 (`Ownable`).
-- Cinq contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)), `contracts/Donations.sol` (dons en SOC, voir [Contrat `Donations`](#contrat-donations-dons-en-soc)), `contracts/SocialToken.sol` et `contracts/Boosts.sol` (voir [Token SOC et trésorerie](#token-soc-et-trésorerie)). `contracts/mocks/MockUSDC.sol` sert seulement aux tests et à la chaîne locale.
-- Tests d'intégration TypeScript dans `test/` (258 tests : Social, DM, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
-- Déploiement Ignition : un module par brique (`Social.ts`, `DM.ts`, `Token.ts` pour SocialToken et Boosts, `Donations.ts` qui réutilise `Token.ts`), et un module global par environnement : `Local.ts` (tout, MockUSDC compris, dans l'ordre Social, DM, MockUSDC, SocialToken, Boosts, Donations, pour des adresses fixes sur un nœud neuf ; utilisé par `npm run chain`) et `Deploy.ts` (Base Sepolia, Base ; adresse de l'USDC en paramètre). Détails dans le [README](README.md#comment-le-déploiement-est-organisé).
+- Six contrats : `contracts/Social.sol` (profils, posts, votes, retweets, modération), `contracts/DM.sol` (messagerie privée chiffrée, voir [Contrat `DM`](#contrat-dm-messagerie-privée)), `contracts/Follows.sol` (abonnements, voir [Contrat `Follows`](#contrat-follows-abonnements)), `contracts/Donations.sol` (dons en SOC, voir [Contrat `Donations`](#contrat-donations-dons-en-soc)), `contracts/SocialToken.sol` et `contracts/Boosts.sol` (voir [Token SOC et trésorerie](#token-soc-et-trésorerie)). `contracts/mocks/MockUSDC.sol` sert seulement aux tests et à la chaîne locale.
+- Tests d'intégration TypeScript dans `test/` (292 tests : Social, DM, Follows, Donations, SocialToken, Boosts, MockUSDC), fixtures `loadFixture`. `test/helpers/permit.ts` signe un permit SOC comme le ferait un wallet, pour les tests de Boosts et de Donations.
+- Déploiement Ignition : un module par brique (`Social.ts`, `DM.ts`, `Follows.ts`, `Token.ts` pour SocialToken et Boosts, `Donations.ts` qui réutilise `Token.ts`), et un module global par environnement : `Local.ts` (tout, MockUSDC compris, dans l'ordre Social, DM, MockUSDC, SocialToken, Boosts, Donations, Follows, pour des adresses fixes sur un nœud neuf ; utilisé par `npm run chain`) et `Deploy.ts` (Base Sepolia, Base ; adresse de l'USDC en paramètre). Détails dans le [README](README.md#comment-le-déploiement-est-organisé).
 - Développement en TDD strict : test rouge d'abord, puis le minimum de code, puis refactor.
 
 ### Constantes
@@ -174,6 +174,37 @@ Le contrat ne chiffre rien et ne voit jamais un message en clair : il sert d'ann
 
 **Public par nature** : qui écrit à qui, quand, et la taille de chaque message restent visibles on-chain. Seul le contenu est chiffré.
 
+### Contrat `Follows` (abonnements)
+
+Les abonnements entre comptes (le graphe social), dans un contrat à part comme `DM` : `Social` approche de la limite de taille d'un contrat (19,2 Ko sur 24 Ko, EIP-170), et les abonnements sont un sujet distinct des posts. `Social` ne sert qu'à vérifier les inscriptions.
+
+| Élément | Contenu |
+|---|---|
+| `MAX_FOLLOWING` | 100 comptes suivis au plus par compte |
+| `social` | Adresse du contrat Social, fixée au déploiement (`immutable`), lue via `authors(address)` |
+| `following` | `address → address[]` (privé) : les comptes suivis, dans l'ordre (sauf après un désabonnement, voir plus bas) |
+| `followingPosition` | `address → address → uint` (privé) : position dans la liste plus 1 ; 0 = ne suit pas |
+| `followersCount` | `address → uint` (public) : nombre d'abonnés |
+
+| Fonction | Accès | Description |
+|---|---|---|
+| `follow(user)` | Inscrit sur Social | S'abonne à `user` |
+| `unfollow(user)` | Tout le monde | Se désabonne de `user` |
+| `isFollowing(follower, user)` | Lecture | `follower` suit-il `user` ? |
+| `followingCount(follower)` | Lecture | Nombre de comptes suivis |
+| `getFollowing(follower)` | Lecture | La liste des comptes suivis, en une fois (100 au plus, pas de pagination) |
+
+**Règles**
+- `follow` : l'appelant et `user` doivent être inscrits sur Social ; pas d'abonnement à soi-même ; pas de double abonnement ; au plus 100 comptes suivis. La limite existe pour le fil Abonnements, qui lit les posts de tous les comptes suivis en une requête : une liste sans fin finirait par être refusée ou ralentie par le RPC.
+- `unfollow` : sans vérification d'inscription, on peut toujours se désabonner. Le dernier compte de la liste prend la place du compte retiré (suppression sans boucle, coût constant) : l'ordre de la liste n'est plus celui des abonnements.
+- Les abonnements sont publics : n'importe qui peut lire qui suit qui.
+
+**Événements** : `Followed(follower indexed, followed indexed)`, `Unfollowed(follower indexed, followed indexed)`.
+
+**Erreurs** : `NotRegistered(user)` (l'appelant ou le compte visé), `CannotFollowSelf`, `AlreadyFollowing(user)`, `NotFollowing(user)`, `TooManyFollowing(max)`.
+
+**Gas** (mesuré en test) : `follow` ≈ 118 000, `unfollow` ≈ 44 000. Taille du contrat : 4,4 Ko.
+
 ### Contrat `Donations` (dons en SOC)
 
 Un auteur inscrit envoie des SOC à un autre. **Une commission est brûlée** (5 % au déploiement, réglable par l'owner de 0 à 50 %) : l'USDC qui les garantissait devient de l'excédent dans `SocialToken`, c'est-à-dire du revenu pour la trésorerie. Le reste va directement du donateur au destinataire : le contrat ne détient jamais de SOC. Chaque don est enregistré pour que d'autres fonctionnalités puissent s'appuyer dessus (par exemple, réserver quelque chose aux donateurs).
@@ -260,6 +291,8 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 - Les erreurs du contrat sont traduites en messages lisibles.
 
 **Fil d'actualité**
+- Deux onglets sur l'accueil : **Tous** (par défaut) et **Abonnements**. « Tous » est le fil décrit ci-dessous, chronologique et le même pour tout le monde : pas d'algorithme, seule la mise en avant payante en SOC change l'ordre, et elle est signalée.
+- Onglet « Abonnements » : les posts et retweets des comptes suivis par le wallet connecté, par pages de 10, du plus récent au plus ancien. Lecture : `getFollowing(moi)`, puis événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter`, avec la liste des comptes suivis (un « ou » sur un champ indexé, une seule requête par tranche de blocs). Les réponses des comptes suivis y figurent, comme sur leur profil. Sans wallet : « Connecte ton wallet pour voir les posts des comptes que tu suis. » ; sans abonnement : « Tu ne suis encore personne. Va sur un profil et clique Suivre. ».
 - Affiche les entrées par pages de 10, posts et retweets mélangés, du plus récent au plus ancien (ordre des blocs puis des logs). Un bouton « Voir plus » charge la page suivante ; à la fin, « Tu as tout vu ».
 - Pagination par curseur (`useInfiniteQuery`) : chaque page repart de la dernière entrée affichée (bloc et position du log) pour les retweets, et du plus petit id de post autonome retenu pour les posts. Un retweet tombé entre deux pages n'est ni perdu ni doublé. Au rafraîchissement, les pages déjà chargées sont relues dans l'ordre.
 - Les réponses n'y figurent pas : on lit `getPost` des derniers ids par paquets de 20 et on garde les 10 derniers posts autonomes. Un retweet d'une réponse, lui, apparaît.
@@ -305,7 +338,8 @@ Les adresses des contrats et leurs blocs de déploiement (point de départ de la
 
 **Profil**
 - Page `/u/<pseudo>`, insensible à la casse : le pseudo de l'URL est résolu avec `getAuthorByPseudo`. Pseudo mal formé ou libre : « Profil introuvable ».
-- En-tête : pseudo (avec sa casse réelle, lu via `authors`), adresse raccourcie, nombre de posts, et bouton « Envoyer un message » (`/messages?to=…`) sauf sur son propre profil.
+- En-tête : pseudo (avec sa casse réelle, lu via `authors`), adresse raccourcie, nombre de posts, « X abonnés · Y abonnements » (`followersCount`, `followingCount`), et sauf sur son propre profil les boutons « Suivre » et « Message » (`/messages?to=…`).
+- Bouton « Suivre » : actif si le compte connecté est inscrit et sur le bon réseau. Une fois abonné, il devient « Abonné », qui affiche « Se désabonner » au survol. Après confirmation, les compteurs et le fil Abonnements sont relus.
 - Deux onglets : **Posts et retweets** (par défaut) et **Mentions**.
 - Onglet « Posts et retweets » : les entrées de l'auteur par pages de 10 (« Voir plus »), du plus récent au plus ancien : événements `PostCreated` filtrés sur `author` et `PostReposted` filtrés sur `reposter` (tous deux indexés), puis lecture des posts concernés. Mêmes cartes que le fil (votes, retweet, lien ✉️), rafraîchissement toutes les minutes.
 - Onglet « Mentions » : les posts et réponses qui citent ce compte, par pages de 10 (« Voir plus »), du plus récent au plus ancien : événements `Mentioned` filtrés sur `user`, puis lecture des posts. Les posts masqués sont écartés. Public sur tous les profils, comme les dons. Vide : « Personne n'a encore mentionné @x. ».
