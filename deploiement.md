@@ -55,17 +55,59 @@ curl -s -X POST <url_rpc> -H 'content-type: application/json' --data '{"jsonrpc"
 4. **Lecture des logs par tranches de blocs** : fait. `front/src/lib/getLogsInRanges.ts` découpe chaque lecture d'événements en tranches de `NEXT_PUBLIC_LOGS_BLOCK_RANGE` blocs (illimité en local, 50 000 par défaut ailleurs). Une tranche refusée par le RPC donne une `LogsRangeError` qui nomme la plage et le réglage à changer, affichée par les composants (`getReadErrorMessage.ts`) et jamais relancée en boucle. Vérifié en local avec des tranches de 5 blocs : mêmes événements qu'en une seule lecture.
 5. **Doc de déploiement** dans le README.
 
-## Déployer les contrats sur Base Sepolia (à faire soi-même)
+## Redéployer sur Base Sepolia : la procédure pas à pas
 
-Procédure complète dans le [README](README.md#déployer-sur-un-vrai-réseau-base-sepolia). En résumé :
+Première mise en place (wallet de déploiement, keystore, adresse de l'USDC) : voir le [README](README.md#déployer-sur-un-vrai-réseau-base-sepolia). Cette procédure sert ensuite chaque fois qu'un contrat a changé : un contrat déployé n'est pas modifiable, on en déploie donc de nouveaux, à de nouvelles adresses. Les anciens restent sur la chaîne avec leurs données, mais le site ne les lit plus : chaque compte doit se réinscrire.
 
-1. Un wallet dédié au déploiement (il devient l'owner de `SocialToken`), alimenté par un faucet Base Sepolia.
-2. Les secrets dans le keystore Hardhat 3 : `BASE_SEPOLIA_RPC_URL`, `BASE_SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY`.
-3. L'adresse de l'USDC de Circle vérifiée dans `ignition/parameters/base-sepolia.json`.
-4. `npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --parameters ignition/parameters/base-sepolia.json --verify`, jamais avec `--reset`.
-5. `npm run sync-deployments` dans `front/`, puis commiter `back/ignition/deployments/chain-84532/` et `front/src/config/deployments.ts`.
+Les étapes 1 à 6 se font à chaque déploiement. Les étapes 7 à 10 (Alchemy et Vercel) seulement quand l'adresse de `Social` ou une variable change, ce qui est le cas à chaque redéploiement de `Social`.
 
-## Déploiement Base Sepolia (2026-12-02)
+| # | Action | Commande ou endroit | Quand le faire | Pourquoi | Résultat attendu |
+|---|---|---|---|---|---|
+| 1 | Compiler et tester | `cd back` puis `npx hardhat compile` et `npx hardhat test` | Toujours, avant tout déploiement | Un contrat déployé n'est plus modifiable : un bug imposerait de tout redéployer | 273 passing, aucun failing |
+| 2 | Vérifier les secrets | `npx hardhat keystore list` | Toujours, avant de déployer | Le déploiement lit le RPC, la clé privée et la clé Etherscan dans le keystore chiffré | `BASE_SEPOLIA_RPC_URL`, `BASE_SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY` |
+| 3 | Vérifier le solde du compte de déploiement | sepolia.basescan.org, adresse `0x72ce1aa1029b2c5e17e3dd2571e814838c5a9267` | Toujours, avant de déployer | Ce compte paie le gaz et devient owner des contrats | Quelques millièmes d'ETH ; sinon un faucet Base Sepolia |
+| 4 | Retirer l'ancien déploiement | Supprimer (ou renommer) `back/ignition/deployments/chain-84532/` | Seulement si un contrat a changé depuis le dernier déploiement. Jamais `--reset` | Ignition refuse de continuer quand le code ne correspond plus à son journal | Il ne reste que `chain-31337` |
+| 5 | Déployer et vérifier | `npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --parameters ignition/parameters/base-sepolia.json --verify` | Après les étapes 1 à 4. Si ça s'arrête en route : relancer la même commande | Déploie les 5 contrats et publie leur code source sur Basescan | 5 adresses affichées, « Source Code Verified » sur Basescan |
+| 5 bis | Vérifier après coup | `npx hardhat ignition verify chain-84532` | Seulement si le déploiement a été fait sans `--verify`, ou si la vérification a échoué | Basescan est parfois lent à indexer un contrat neuf | Un lien Basescan par contrat |
+| 6 | Donner les adresses au front | `cd ../front` puis `npm run sync-deployments` | Après chaque déploiement sur un vrai réseau | Met à jour `src/config/deployments.ts`, l'annuaire des adresses lu par le front | `chain 84532: 6 contracts synchronised` |
+| 7 | Autoriser `Social` dans Alchemy | Alchemy → Social serveur → Security → Allowlist → Address | Quand l'adresse de `Social` change | La clé serveur ne peut interroger que le contrat `Social`, même volée | L'adresse de `Social` enregistrée |
+| 8 | Copier l'endpoint serveur | Alchemy → Social serveur → Network : **Base Sepolia** | Une fois, ou si la clé change | C'est le RPC de la route `/api/avatar` | URL en `https://base-sepolia.g.alchemy.com/v2/…` |
+| 9 | `RPC_URL_SERVER` dans Vercel | Settings → Environment Variables, Production et Preview, Sensitive | Une fois, ou si l'endpoint change | Lecture de la chaîne côté serveur, jamais envoyée au navigateur | Variable enregistrée |
+| 10 | `PINATA_JWT` et `NEXT_PUBLIC_IPFS_GATEWAY` dans Vercel | Même écran. JWT en Sensitive ; passerelle `https://yellow-managerial-egret-808.mypinata.cloud` | Une fois, ou si la clé Pinata change | Envoi des photos sur IPFS (serveur) et affichage (navigateur) | Variables enregistrées |
+| 11 | Commiter et pousser | `git add back/ignition/deployments front/src/config/deployments.ts`, `git status`, `git commit`, `git push` | Après l'étape 6, et après 7 à 10 si elles sont à faire | Vercel construit depuis GitHub : le push déclenche le build | Déploiement Vercel « Ready » |
+| 12 | Redéployer à la main sur Vercel | Deployments → ⋯ → Redeploy, Build Cache décoché | Seulement si une variable change sans push de code | Vercel n'applique les variables qu'au moment d'un build | Nouveau déploiement « Ready », même adresse publique |
+| 13 | Tester en ligne | https://social-rho-rose.vercel.app, Ctrl+Maj+R | Après chaque mise en ligne | Vérifier que le site parle aux nouveaux contrats | Inscription, post, photo de profil et achat de SOC qui passent |
+
+**`sync-abi` ou `sync-deployments`** (les deux depuis `front/`) : `npm run sync-abi` suit les changements de **code** des contrats (fonction, event, erreur) et met à jour `src/contracts/*Abi.ts`, le « comment appeler » ; `npm run sync-deployments` suit les **déploiements** et met à jour `src/config/deployments.ts`, le « où sont les contrats ». Ordre quand on modifie un contrat : contrat et tests, `npx hardhat test`, `npm run sync-abi`, adapter le front ; puis, pour la mise en ligne, déployer et `npm run sync-deployments`.
+
+### Pièges rencontrés le 2026-12-07
+
+| Symptôme | Cause | Solution |
+|---|---|---|
+| Le déploiement s'arrête aussitôt sur `statusCode: 403` venant de `base-sepolia.g.alchemy.com` | `BASE_SEPOLIA_RPC_URL` utilise la clé de l'app Alchemy du front, limitée aux domaines `social-rho-rose.vercel.app` et `localhost`. Hardhat n'envoie pas d'en-tête `Origin`, donc Alchemy refuse | Ce jour-là : retirer les domaines le temps du déploiement, puis les remettre aussitôt. Solution durable : une app Alchemy « Social déploiement » sans restriction, dont la clé ne vit que dans le keystore |
+| Photo de profil refusée : « Impossible de lire la blockchain, réessaie plus tard. » | `RPC_URL_SERVER` contenait l'endpoint Base Mainnet, choix par défaut d'Alchemy. Le contrat `Social` n'existe pas sur ce réseau | Copier l'endpoint **Base Sepolia** de l'app Social serveur, le remettre dans Vercel, puis redéployer à la main |
+| Vercel affiche « A new deployment is needed for changes to take effect » | Une variable a changé sans nouveau build | Deployments → ⋯ → Redeploy. L'adresse interne du build change, l'adresse publique reste la même |
+
+Pour tester l'endpoint serveur sans l'afficher : `read -s URL`, coller l'endpoint, puis un `curl` en `eth_call` sur `authors(adresse)` du contrat `Social`. Un `"result"` prouve que la clé et le réseau sont bons.
+
+## Déploiement Base Sepolia (2026-12-07)
+
+Redéploiement pour les photos de profil (`Social`) et la limite de 3 mises en avant (`Boosts`). Fait avec `Deploy.ts` et `--verify` ; les 5 contrats sont vérifiés sur Basescan. Owner de `Social` et `SocialToken` : le même compte de déploiement.
+
+| Contrat | Adresse | Bloc |
+|---|---|---|
+| Social | [`0xB1cF0B7F0e56B9fC5355d95350eB54Cabca4B47d`](https://sepolia.basescan.org/address/0xB1cF0B7F0e56B9fC5355d95350eB54Cabca4B47d#code) | 68 782 231 |
+| SocialToken | [`0x7791bAF40A4F226970Ba5a2bE8b0580C6F46B6F0`](https://sepolia.basescan.org/address/0x7791bAF40A4F226970Ba5a2bE8b0580C6F46B6F0#code) | 68 782 234 |
+| DM | [`0x221ac3D3cc50BfB6517f8E8C0B822cf9D4f7BCaC`](https://sepolia.basescan.org/address/0x221ac3D3cc50BfB6517f8E8C0B822cf9D4f7BCaC#code) | 68 782 245 |
+| Boosts | [`0x5EaF4467DeD42b9E6667118AEf77d8f4f5B9AB59`](https://sepolia.basescan.org/address/0x5EaF4467DeD42b9E6667118AEf77d8f4f5B9AB59#code) | 68 782 248 |
+| Donations | [`0x312a5843FD8D0c08D33eb5Aae7886A85A236CEa4`](https://sepolia.basescan.org/address/0x312a5843FD8D0c08D33eb5Aae7886A85A236CEa4#code) | 68 782 256 |
+| USDC (Circle, pas déployé par nous) | `0x036CbD53842c5426634e7929541eC2318f3dCF7e` | |
+
+Testé en ligne le même soir : inscription, post, photo de profil, achat de SOC.
+
+## Déploiement Base Sepolia (2026-12-02, remplacé le 2026-12-07)
+
+Ces contrats restent sur la chaîne, mais le site ne les lit plus. Leur dossier Ignition `chain-84532/` a été supprimé avant le redéploiement : il reste dans l'historique Git. L'ancien `SocialToken` peut encore détenir des USDC de test, que l'owner peut retirer.
 
 Fait avec `Deploy.ts` et `--verify`. Owner de `Social` et `SocialToken` : le compte de déploiement `0x72ce1aa1029b2c5e17e3dd2571e814838c5a9267`.
 
@@ -97,7 +139,7 @@ Liaisons relues sur la chaîne : `SocialToken.usdc` est l'USDC de Circle, `Boost
 
 ## Hébergement du front : Vercel (décidé)
 
-**En ligne** depuis le 2026-12-02 : https://social-rho-rose.vercel.app (projet Vercel importé depuis `f-malet/social`, Root Directory `front`, variables « Production and Preview » : `NEXT_PUBLIC_REOWN_PROJECT_ID`, `NEXT_PUBLIC_CHAIN_ID=84532`, `NEXT_PUBLIC_RPC_URL` Alchemy (Tenderly jusqu'au 2026-12-03), `NEXT_PUBLIC_LOGS_BLOCK_RANGE=1000000`, `NEXT_PUBLIC_SITE_URL`). Chaque push sur `main` redéploie.
+**En ligne** depuis le 2026-12-02 : https://social-rho-rose.vercel.app (projet Vercel importé depuis `f-malet/social`, Root Directory `front`, variables « Production and Preview » : `NEXT_PUBLIC_REOWN_PROJECT_ID`, `NEXT_PUBLIC_CHAIN_ID=84532`, `NEXT_PUBLIC_RPC_URL` Alchemy (Tenderly jusqu'au 2026-12-03), `NEXT_PUBLIC_LOGS_BLOCK_RANGE=1000000`, `NEXT_PUBLIC_SITE_URL`, et depuis le 2026-12-07 pour les photos de profil `PINATA_JWT` et `RPC_URL_SERVER` en « Sensitive », `NEXT_PUBLIC_IPFS_GATEWAY`). Chaque push sur `main` redéploie.
 
 - **Vercel**, décidé le 2026-11-01 : gratuit, Next.js sans modification, déploiement à chaque push, variables d'environnement séparées Preview / Production. Le plan Hobby est réservé au non commercial, à vérifier vu les dons.
 - **GitHub Pages écarté** : il ne sert que des fichiers statiques, alors que le front s'appuie sur le serveur Next.js (rendu des pages dynamiques comme `/u/[pseudo]`).
@@ -107,8 +149,8 @@ Liaisons relues sur la chaîne : `SocialToken.usdc` est l'USDC de Circle, `Boost
 - **RPC** : l'URL du RPC du front, clé Alchemy comprise, est visible dans le navigateur. Elle est protégée par les domaines autorisés de l'app Alchemy et la limite de dépense de 5 $ par mois (voir plus haut). Le RPC du déploiement (keystore `BASE_SEPOLIA_RPC_URL`) n'est jamais exposé.
 - **Vercel** : les commits doivent être signés avec un email lié au compte GitHub, sinon le déploiement automatique est bloqué (« commit email could not be matched to a GitHub account »). Ce repo utilise l'adresse `noreply` de GitHub (`git config user.email`, local au repo).
 - **Reown** : ajouter le domaine du site dans la liste des domaines autorisés.
-- **Photos de profil (branche `feat/avatars`)** : ajouter dans Vercel `PINATA_JWT` (cocher « Sensitive », jamais de préfixe `NEXT_PUBLIC_`) et `NEXT_PUBLIC_IPFS_GATEWAY` (passerelle dédiée Pinata), puis redéployer : les variables `NEXT_PUBLIC_` sont recopiées dans le code au build.
-- **⚠️ RPC côté serveur (confirmé par la doc Alchemy, page « allowlists »)** : la route `/api/avatar` lit la chaîne depuis le serveur Vercel (signature, inscription). Avec une liste de domaines autorisés, Alchemy refuse toute requête sans en-tête `Origin`, ce qui est le cas d'un serveur : avec `NEXT_PUBLIC_RPC_URL`, la route répondrait 502 « Impossible de lire la blockchain » (invisible en local, où l'on passe par Hardhat). Filtres Alchemy possibles (onglet Security) : domaines (`Origin`), IPv4 (inadapté : pas d'IP fixe sur Vercel gratuit), adresses de contrats (`eth_call`, `eth_getLogs`, `eth_getCode`, `eth_getStorageAt`), ou JWT signé par le serveur. Parade codée (branche `feat/avatars`) : la route lit `RPC_URL_SERVER` si elle existe, sinon `NEXT_PUBLIC_RPC_URL`, et vérifie les signatures de wallets classiques sans appel réseau (seuls les smart wallets passent par un `eth_call`). App Alchemy **« Social serveur »** créée le 2026-12-06 (même compte, Base, Node API seulement). **À faire en ligne, après le redéploiement Base Sepolia** : dans son onglet Security, Allowlist → Address → « Restrict to specific addresses », avec l'adresse du nouveau `Social` (la seule que la route lit) ; copier son endpoint **Base Sepolia** (menu Network de la page de l'app, pas Base Mainnet affiché par défaut) dans `RPC_URL_SERVER` sur Vercel (« Sensitive ») ; redéployer et tester un envoi de photo. Avec ce filtre, un smart wallet (ERC-1271) ne pourra pas envoyer de photo : sa vérification passe par un `eth_call` sans adresse.
+- **Photos de profil** (fait le 2026-12-07) : dans Vercel `PINATA_JWT` (cocher « Sensitive », jamais de préfixe `NEXT_PUBLIC_`) et `NEXT_PUBLIC_IPFS_GATEWAY` (passerelle dédiée Pinata), puis redéployer : les variables `NEXT_PUBLIC_` sont recopiées dans le code au build.
+- **⚠️ RPC côté serveur (confirmé par la doc Alchemy, page « allowlists »)** : la route `/api/avatar` lit la chaîne depuis le serveur Vercel (signature, inscription). Avec une liste de domaines autorisés, Alchemy refuse toute requête sans en-tête `Origin`, ce qui est le cas d'un serveur : avec `NEXT_PUBLIC_RPC_URL`, la route répondrait 502 « Impossible de lire la blockchain » (invisible en local, où l'on passe par Hardhat). Filtres Alchemy possibles (onglet Security) : domaines (`Origin`), IPv4 (inadapté : pas d'IP fixe sur Vercel gratuit), adresses de contrats (`eth_call`, `eth_getLogs`, `eth_getCode`, `eth_getStorageAt`), ou JWT signé par le serveur. Parade codée : la route lit `RPC_URL_SERVER` si elle existe, sinon `NEXT_PUBLIC_RPC_URL`, et vérifie les signatures de wallets classiques sans appel réseau (seuls les smart wallets passent par un `eth_call`). App Alchemy **« Social serveur »** créée le 2026-12-06 (même compte, Base, Node API seulement). **Réglé le 2026-12-07**, à refaire quand l'adresse de `Social` change : dans son onglet Security, Allowlist → Address → « Restrict to specific addresses », avec l'adresse du nouveau `Social` (la seule que la route lit) ; copier son endpoint **Base Sepolia** (menu Network de la page de l'app, pas Base Mainnet affiché par défaut) dans `RPC_URL_SERVER` sur Vercel (« Sensitive ») ; redéployer et tester un envoi de photo (étapes 7 à 12 de la procédure plus haut). Avec ce filtre, un smart wallet (ERC-1271) ne pourra pas envoyer de photo : sa vérification passe par un `eth_call` sans adresse.
 
 ## Avant la vraie prod sur Base
 
