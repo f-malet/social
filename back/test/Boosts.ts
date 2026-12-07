@@ -125,18 +125,16 @@ describe("Boosts", function () {
           .withArgs(1n);
       });
 
-      it("Should revert with the earliest end when 3 tweets are already forward", async function () {
+      it("Should revert when 3 tweets are already forward", async function () {
         const { social, boosts, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
         await createMorePosts(social, alice, 3);
-        await boosts.connect(bob).boost(0);
-        // Le tweet 0, prolongé, finit après les tweets 1 et 2 : la première place libre est celle du tweet 1.
-        await boosts.connect(bob).boost(0);
-        await boosts.connect(bob).boost(1);
-        await boosts.connect(bob).boost(2);
+        for (let id = 0; id <= 2; id++) {
+          await boosts.connect(bob).boost(id);
+        }
 
         await expect(boosts.connect(bob).boost(3))
           .to.be.revertedWithCustomError(boosts, "BoostSlotsFull")
-          .withArgs(await boosts.boostedUntil(1));
+          .withArgs();
       });
 
       it("Should revert when Boosts is not allowed to burn the SOC", async function () {
@@ -368,38 +366,6 @@ describe("Boosts", function () {
       const active = await boosts.getActiveBoosts();
 
       expect(active.map((entry) => entry.postId)).to.deep.equal([1n]);
-    });
-  });
-
-  describe("nextFreeSlotAt", function () {
-    it("Should return 0 while a place is free", async function () {
-      const { social, boosts, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
-      await createMorePosts(social, alice, 1);
-      await boosts.connect(bob).boost(0);
-      await boosts.connect(bob).boost(1);
-
-      expect(await boosts.nextFreeSlotAt()).to.equal(0n);
-    });
-
-    it("Should return the earliest end when the 3 places are taken", async function () {
-      const { social, boosts, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
-      await createMorePosts(social, alice, 2);
-      for (let id = 0; id <= 2; id++) {
-        await boosts.connect(bob).boost(id);
-      }
-
-      expect(await boosts.nextFreeSlotAt()).to.equal(await boosts.boostedUntil(0));
-    });
-
-    it("Should return 0 again once a boost has expired", async function () {
-      const { social, boosts, alice, bob } = await networkHelpers.loadFixture(approvedFixture);
-      await createMorePosts(social, alice, 2);
-      for (let id = 0; id <= 2; id++) {
-        await boosts.connect(bob).boost(id);
-      }
-      await networkHelpers.time.increase(BOOST_DURATION);
-
-      expect(await boosts.nextFreeSlotAt()).to.equal(0n);
     });
   });
 

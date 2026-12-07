@@ -10,7 +10,7 @@ error PostNotFound(uint id);
 error CannotBoostHiddenPost(uint id);
 error BoostPriceOutOfRange(uint price, uint min, uint max);
 error BoostDurationOutOfRange(uint duration, uint min, uint max);
-error BoostSlotsFull(uint availableAt);
+error BoostSlotsFull();
 
 event PostBoosted(uint indexed postId, address indexed by, uint until);
 event BoostPriceChanged(uint oldPrice, uint newPrice);
@@ -24,7 +24,7 @@ interface ISocial {
 
 // Met un tweet en tête du fil pendant une durée donnée (24 h au départ) en échange de SOC (100 au départ).
 // L'owner règle le prix et la durée dans des bornes fixes. Au plus 3 tweets sont en avant en même temps :
-// quand les 3 places sont prises, un nouveau tweet est refusé avec la date où une place se libère.
+// quand les 3 places sont prises, un nouveau tweet est refusé (le front invite à réessayer plus tard).
 // Les SOC sont brûlés, rien ne va à l'auteur du tweet : l'USDC qui les garantissait
 // devient de l'excédent dans SocialToken, c'est-à-dire le revenu de la trésorerie.
 contract Boosts is Ownable {
@@ -107,18 +107,6 @@ contract Boosts is Ownable {
     return result;
   }
 
-  // 0 si une place est libre, sinon la date où la première se libère : le front prévient avant de signer.
-  function nextFreeSlotAt() public view returns (uint) {
-    uint earliest = type(uint).max;
-    for (uint i = 0; i < MAX_ACTIVE_BOOSTS; i++) {
-      if (_isFree(slots[i])) {
-        return 0;
-      }
-      earliest = Math.min(earliest, slots[i].until);
-    }
-    return earliest;
-  }
-
   function _boost(uint postId) private {
     (, bool exists, ) = social.authors(msg.sender);
     if (!exists) {
@@ -152,7 +140,7 @@ contract Boosts is Ownable {
         return i;
       }
     }
-    revert BoostSlotsFull(nextFreeSlotAt());
+    revert BoostSlotsFull();
   }
 
   function _isFree(Boost memory entry) private view returns (bool) {
