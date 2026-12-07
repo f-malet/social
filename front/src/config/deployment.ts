@@ -11,6 +11,7 @@ type Deployment = {
   socialToken: DeployedContract;
   boosts: DeployedContract;
   donations: DeployedContract;
+  follows: DeployedContract;
 };
 
 // Le déploiement de la chaîne visée, tiré du fichier généré par npm run sync-deployments.

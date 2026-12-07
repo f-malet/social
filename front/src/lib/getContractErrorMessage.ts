@@ -32,6 +32,11 @@ const CONTRACT_ERROR_MESSAGES: Record<string, string> = {
   CannotReplyToHiddenPost: "Ce post a été masqué, on ne peut plus y répondre.",
   TooManyReplies: "Ce post a atteint le nombre maximal de réponses.",
   AlreadyReposted: "Tu as déjà retweeté ce post.",
+  CannotFollowSelf: "Tu ne peux pas te suivre toi-même.",
+  AlreadyFollowing: "Tu suis déjà ce compte.",
+  NotFollowing: "Tu ne suis pas ce compte.",
+  TooManyFollowing:
+    "Tu suis déjà 100 comptes, le maximum. Désabonne-toi d'un compte pour en suivre un autre.",
   EmptyPubKey: "La clé publique ne peut pas être vide.",
   MissingPubKey: "Ce compte n'a pas encore activé la messagerie.",
   EmptyMessage: "Le message ne peut pas être vide.",

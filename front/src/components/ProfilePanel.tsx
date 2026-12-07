@@ -10,9 +10,11 @@ import { useAccount, useReadContract } from "wagmi";
 import { Avatar } from "@/components/Avatar";
 import { AvatarEditor } from "@/components/AvatarEditor";
 import { DonationPanel } from "@/components/DonationPanel";
+import { FollowButton } from "@/components/FollowButton";
 import { dedupeFeedItems, FeedItemCard, getFeedItemKey } from "@/components/FeedItemCard";
 import { LoadMoreButton } from "@/components/LoadMoreButton";
 import { RefreshErrorNotice } from "@/components/RefreshErrorNotice";
+import { followsContract } from "@/config/followsContract";
 import { socialContract } from "@/config/socialContract";
 import { useAuthorPosts } from "@/hooks/useAuthorPosts";
 import { useMentionPosts } from "@/hooks/useMentionPosts";
@@ -88,6 +90,24 @@ function TabButton({
   );
 }
 
+// Un compteur d'abonnés ou d'abonnements ; un tiret tant qu'il n'est pas lu.
+function FollowCount({
+  count,
+  singular,
+  plural,
+}: {
+  count: bigint | undefined;
+  singular: string;
+  plural: string;
+}) {
+  return (
+    <span>
+      <span className="font-semibold text-fg">{count === undefined ? "–" : count.toString()}</span>{" "}
+      {count !== undefined && count > 1n ? plural : singular}
+    </span>
+  );
+}
+
 function NotFound() {
   return (
     <p className="panel">
@@ -114,6 +134,18 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
   const author = useReadContract({
     ...socialContract,
     functionName: "authors",
+    args: [ownerAddress ?? zeroAddress],
+    query: { enabled: ownerAddress !== null },
+  });
+  const followersCount = useReadContract({
+    ...followsContract,
+    functionName: "followersCount",
+    args: [ownerAddress ?? zeroAddress],
+    query: { enabled: ownerAddress !== null },
+  });
+  const followingCount = useReadContract({
+    ...followsContract,
+    functionName: "followingCount",
     args: [ownerAddress ?? zeroAddress],
     query: { enabled: ownerAddress !== null },
   });
@@ -161,16 +193,23 @@ export function ProfilePanel({ pseudo }: { pseudo: string }) {
                   {nbPosts > 1n ? "s" : ""}
                 </span>
               </p>
+              <p className="flex gap-4 text-sm text-muted">
+                <FollowCount count={followersCount.data} singular="abonné" plural="abonnés" />
+                <FollowCount count={followingCount.data} singular="abonnement" plural="abonnements" />
+              </p>
             </div>
           </div>
           {address && !isMe ? (
-            <Link
-              href={`/messages?to=${ownerAddress}`}
-              className="btn-primary flex items-center gap-2"
-            >
-              <Mail className="size-4" aria-hidden />
-              Message
-            </Link>
+            <div className="flex items-start gap-2">
+              <FollowButton user={ownerAddress} />
+              <Link
+                href={`/messages?to=${ownerAddress}`}
+                className="btn-secondary flex items-center gap-2"
+              >
+                <Mail className="size-4" aria-hidden />
+                Message
+              </Link>
+            </div>
           ) : null}
           {isMe ? <AvatarEditor address={ownerAddress} /> : null}
         </div>

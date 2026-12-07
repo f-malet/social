@@ -24,6 +24,10 @@ export const deployments = {
     "donations": {
       "address": "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707",
       "block": 6
+    },
+    "follows": {
+      "address": "0x0165878A594ca255338adfa4d48449f69242Eb8F",
+      "block": 7
     }
   },
   "84532": {
