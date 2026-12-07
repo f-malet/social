@@ -90,6 +90,7 @@ Local chain ready (Ctrl+C to stop):
   MockUSDC     ${addresses["LocalModule#MockUSDC"]}
   SocialToken  ${addresses["LocalModule#SocialToken"]}
   Boosts       ${addresses["LocalModule#Boosts"]}
+  Follows      ${addresses["LocalModule#Follows"]}
 The front reads these addresses from src/config/deployments.ts (npm run sync-deployments).
 After a restart, clear the activity data in MetaMask (stale nonces).
 `);
