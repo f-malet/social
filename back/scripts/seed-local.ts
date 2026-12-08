@@ -7,12 +7,12 @@ import type { ContractTransactionResponse, Signer } from "ethers";
 // photos, des posts répartis avec hashtags et mentions, des réponses, des votes, des retweets,
 // des abonnements, des SOC (achats, boosts, dons) et une conversation chiffrée.
 
-// CID des photos de scripts/seed-avatars/ une fois déposées sur IPFS (Pinata). Vide = pas de photo.
+// CID des photos de scripts/seed-avatars/, déposées sur IPFS (Pinata). Vide = pas de photo.
 const AVATAR_CIDS: Record<string, string> = {
-  alice: "",
-  bob: "",
-  carol: "",
-  diane: "",
+  alice: "bafkreifdxy6sfziiezlteukpub7pyl26sccu6ytgy7fhubar326bkrezki",
+  bob: "bafkreihxosdwlxxyuoplv4xt2ehc67ycfdozj37fu3apzmazklnlerszg4",
+  carol: "bafkreidmzbobabmas6bs42lx622qosoyxdfwed6llompqen437b2lthiii",
+  diane: "bafkreidom7wpyle2wfrisivuqwmvkfr6oaqxbwdtd2qdi2mzmdrdz7jggu",
 };
 
 // Adresses écrites par Ignition lors du déploiement des contrats sur le nœud local.
