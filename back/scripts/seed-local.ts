@@ -1,5 +1,19 @@
 import { readFileSync } from "node:fs";
 import { network } from "hardhat";
+import sodium from "libsodium-wrappers";
+import type { ContractTransactionResponse, Signer } from "ethers";
+
+// Données de démo pour la chaîne locale : 4 utilisateurs (alice, bob, carol, diane) avec leurs
+// photos, des posts répartis avec hashtags et mentions, des réponses, des votes, des retweets,
+// des abonnements, des SOC (achats, boosts, dons) et une conversation chiffrée.
+
+// CID des photos de scripts/seed-avatars/ une fois déposées sur IPFS (Pinata). Vide = pas de photo.
+const AVATAR_CIDS: Record<string, string> = {
+  alice: "",
+  bob: "",
+  carol: "",
+  diane: "",
+};
 
 // Adresses écrites par Ignition lors du déploiement des contrats sur le nœud local.
 const DEPLOYED_ADDRESSES = new URL(
@@ -11,192 +25,278 @@ const addresses: Record<string, string> = JSON.parse(readFileSync(DEPLOYED_ADDRE
 const { ethers } = await network.create({ network: "localhost" });
 
 const social = await ethers.getContractAt("Social", addresses["SocialModule#Social"]);
-const [, alice, bob, carol] = await ethers.getSigners();
+const dm = await ethers.getContractAt("DM", addresses["DMModule#DM"]);
+const usdc = await ethers.getContractAt("MockUSDC", addresses["LocalModule#MockUSDC"]);
+const token = await ethers.getContractAt("SocialToken", addresses["LocalModule#SocialToken"]);
+const boosts = await ethers.getContractAt("Boosts", addresses["LocalModule#Boosts"]);
+const donations = await ethers.getContractAt("Donations", addresses["LocalModule#Donations"]);
+const follows = await ethers.getContractAt("Follows", addresses["LocalModule#Follows"]);
 
-const authors = [
+// Le compte n°0 a déployé les contrats : c'est l'owner. Il ne s'inscrit pas.
+const [owner, alice, bob, carol, diane] = await ethers.getSigners();
+const users = [
   { signer: alice, pseudo: "alice" },
   { signer: bob, pseudo: "bob" },
   { signer: carol, pseudo: "carol" },
+  { signer: diane, pseudo: "diane" },
 ];
 
-for (const { signer, pseudo } of authors) {
-  await (await social.connect(signer).register(pseudo)).wait();
+async function send(tx: Promise<ContractTransactionResponse>) {
+  const receipt = await (await tx).wait();
+  if (!receipt) {
+    throw new Error("Transaction without receipt");
+  }
+  return receipt;
 }
 
-const posts = [
-  { signer: alice, content: "Hello Social ! #web3 #alyra" },
-  { signer: bob, content: "Premier post sur la blockchain. #Web3" },
-  { signer: carol, content: "Les événements, c'est moins cher que le storage." },
-  { signer: alice, content: "Quelqu'un a testé #base Sepolia ?" },
-  { signer: bob, content: "gm" },
-  { signer: carol, content: "Un tweet avec un pseudo en minuscules." },
-  { signer: alice, content: "Encore un test pour remplir le fil." },
-  { signer: bob, content: "Les 10 derniers posts sont affichés, du plus récent au plus ancien." },
-  { signer: carol, content: "Ceci est un post qui sera masqué. #web3" },
-  { signer: alice, content: "Et un de plus." },
-  { signer: bob, content: "Presque 12." },
-  { signer: carol, content: "Dernier post de la série de test. #base" },
+// Publie un post (ou une réponse si parentId est donné) et renvoie son id, lu dans PostCreated.
+async function post(signer: Signer, content: string, parentId?: bigint) {
+  const receipt = await send(
+    parentId === undefined
+      ? social.connect(signer).createPost(content)
+      : social.connect(signer).replyToPost(parentId, content),
+  );
+  for (const log of receipt.logs) {
+    const parsed = social.interface.parseLog(log);
+    if (parsed?.name === "PostCreated") {
+      return parsed.args.id as bigint;
+    }
+  }
+  throw new Error(`No PostCreated event for "${content}"`);
+}
+
+// --- Inscriptions et photos ---
+for (const { signer, pseudo } of users) {
+  await send(social.connect(signer).register(pseudo));
+  if (AVATAR_CIDS[pseudo]) {
+    await send(social.connect(signer).setAvatar(AVATAR_CIDS[pseudo]));
+  }
+}
+
+// L'owner nomme carol administratrice : elle pourra masquer les posts des autres.
+await send(social.connect(owner).promoteAdmin(carol.address));
+
+// --- Séries plus anciennes : plus de 10 posts par profil, pour tester « Voir plus » ---
+const SERIES_COUNT = 5;
+for (let index = 1; index <= SERIES_COUNT; index++) {
+  await post(alice, `Astuce Solidity n°${index} : un test rouge d'abord, le code ensuite. #solidity`);
+  await post(bob, `gm n°${index}, le café est on-chain aujourd'hui aussi. #gm`);
+  await post(carol, `Checklist d'audit, point n°${index} : qui peut appeler cette fonction ? #securite`);
+  await post(diane, `Journal de débutante, jour ${index} : j'ai appris un nouveau mot, « gas ». #debutant`);
+}
+
+// --- Le fil récent ---
+const hello = await post(alice, "Hello Social ! Premier post 100 % on-chain. #web3 #alyra");
+await post(bob, "gm à tous ☕ #gm #web3");
+const cei = await post(carol, "Rappel du jour : checks-effects-interactions, toujours. #securite #solidity");
+const firstWallet = await post(diane, "Première fois que j'utilise un wallet, soyez indulgents 😅 #debutant");
+const baseSepolia = await post(alice, "Déployé sur #base Sepolia : les frais sont ridicules. #web3");
+const apy = await post(bob, "Un rendement à 4000 % APY, c'est forcément sérieux, non ? #defi");
+await post(carol, "@bob quand l'APY a 4 chiffres, c'est toi le rendement. #defi #securite");
+const buyQuestion = await post(diane, "@alice comment on achète des SOC ? Je vois un bouton USDC… #debutant");
+const memecoin = await post(bob, "Achetez mon memecoin $BOBHAT, ça va faire x1000 🚀🚀🚀");
+const events = await post(carol, "Les événements coûtent bien moins cher que le storage. #gas #solidity");
+await post(diane, "Je viens de suivre @alice @bob et @carol, c'est parti ! #web3");
+const packing = await post(alice, "Packer ses structs dans un seul slot de 32 octets : 20 000 gas de moins par écriture. #gas #solidity");
+await post(bob, "Qui vient au meetup #alyra jeudi ? #gm");
+await post(carol, "Audit en cours, café n°4. #securite");
+await post(diane, "J'ai compris ce qu'est un hash ! Petite victoire. #debutant");
+const coverage = await post(alice, "Les tests passent à 100 % de couverture, je peux dormir. #solidity #alyra");
+await post(bob, "Mon bob est plus décentralisé que ton serveur. #web3");
+const moderation = await post(carol, "Un post masqué reste lisible on-chain : la modération cache, elle n'efface pas. #web3");
+await post(diane, "On m'a parlé de @satoshi, il est inscrit ici ?");
+await post(alice, "Pourquoi l'USDC sur #base ? Natif, émis par Circle, pas de pont. #defi");
+const burn = await post(bob, "Brûler des SOC pour passer en tête du fil… je l'ai fait, aucun regret. #defi #base");
+await post(carol, "@alice @diane pensez à révoquer vos approvals inutiles. #securite");
+await post(diane, "Ma première transaction sur #base, j'ai tout vérifié deux fois. #debutant #web3");
+
+// --- Réponses ---
+await post(bob, "Bienvenue alice !", hello);
+await post(carol, "Hello ! On parle de #web3 ici ?", hello);
+await post(diane, "Trop bien 🎉", hello);
+await post(alice, "@diane page Wallet : une signature (permit), une transaction, et tes SOC arrivent.", buyQuestion);
+await post(diane, "Merci @alice, ça a marché !", buyQuestion);
+await post(alice, "Bienvenue ! Garde ta phrase de récupération hors ligne. #securite", firstWallet);
+await post(bob, "Et ne la donne à personne, même pas à moi 😇", firstWallet);
+await post(carol, "@bob elle sera masquée, celle-là.", memecoin);
+
+// Un débat de 12 réponses sous le post APY, pour tester « Voir plus » dans un fil de réponses.
+const debate = [
+  { signer: carol, content: "Source du rendement ?" },
+  { signer: bob, content: "La confiance." },
+  { signer: alice, content: "Ce n'est pas une source, ça." },
+  { signer: diane, content: "C'est quoi un APY ? #debutant" },
+  { signer: carol, content: "@diane le rendement sur un an, intérêts composés compris." },
+  { signer: bob, content: "Voilà, @diane a compris, elle." },
+  { signer: diane, content: "Non." },
+  { signer: alice, content: "Le contrat est vérifié sur Basescan au moins ?" },
+  { signer: bob, content: "Il est… en cours de vérification." },
+  { signer: carol, content: "Donc non. #securite" },
+  { signer: alice, content: "On en reparle au meetup #alyra." },
+  { signer: bob, content: "D'accord, je retire le post de mon cœur. #defi" },
 ];
-
-for (const { signer, content } of posts) {
-  await (await social.connect(signer).createPost(content)).wait();
+for (const { signer, content } of debate) {
+  await post(signer, content, apy);
 }
 
-await (await social.connect(bob).likePost(0)).wait();
-await (await social.connect(carol).likePost(0)).wait();
-await (await social.connect(alice).dislikePost(1)).wait();
-await (await social.connect(carol).hidePost(8)).wait();
+// --- Votes, retweets, modération ---
+const likes = [
+  { signer: bob, id: hello },
+  { signer: carol, id: hello },
+  { signer: diane, id: hello },
+  { signer: alice, id: cei },
+  { signer: diane, id: cei },
+  { signer: alice, id: firstWallet },
+  { signer: bob, id: packing },
+  { signer: carol, id: packing },
+  { signer: diane, id: coverage },
+  { signer: alice, id: moderation },
+  { signer: bob, id: events },
+  { signer: alice, id: burn },
+];
+for (const { signer, id } of likes) {
+  await send(social.connect(signer).likePost(id));
+}
+await send(social.connect(carol).dislikePost(apy));
+await send(social.connect(alice).dislikePost(apy));
 
-// Retweets de posts plus anciens, pour qu'ils remontent en tête du fil.
 const reposts = [
-  { signer: bob, id: 0 },
-  { signer: carol, id: 0 },
-  { signer: carol, id: 3 },
-  { signer: alice, id: 2 },
+  { signer: bob, id: packing },
+  { signer: diane, id: cei },
+  { signer: carol, id: hello },
+  { signer: alice, id: moderation },
 ];
-
 for (const { signer, id } of reposts) {
-  await (await social.connect(signer).repostPost(id)).wait();
+  await send(social.connect(signer).repostPost(id));
 }
 
-// Réponses (ids 12 et suivants, après les posts ci-dessus pour ne pas décaler leurs ids).
-const replies = [
-  { signer: bob, parentId: 0, content: "Bienvenue alice !" },
-  { signer: carol, parentId: 0, content: "Hello ! On parle de #web3 ici ?" },
-  { signer: alice, parentId: 3, content: "Oui, avec Alchemy ça marche bien." },
-  { signer: bob, parentId: 5, content: "Réponse à un post qui sera masqué." },
+// carol, admin, masque le memecoin de bob.
+await send(social.connect(carol).hidePost(memecoin));
+
+// --- Abonnements ---
+const followPairs = [
+  { signer: alice, followed: bob },
+  { signer: alice, followed: carol },
+  { signer: alice, followed: diane },
+  { signer: bob, followed: alice },
+  { signer: carol, followed: alice },
+  { signer: carol, followed: bob },
+  { signer: diane, followed: alice },
+  { signer: diane, followed: bob },
+  { signer: diane, followed: carol },
 ];
-
-for (const { signer, parentId, content } of replies) {
-  await (await social.connect(signer).replyToPost(parentId, content)).wait();
+for (const { signer, followed } of followPairs) {
+  await send(follows.connect(signer).follow(followed.address));
 }
 
-// Assez de contenu pour tester « Voir plus » : 11 posts d'alice avec #pagination (fil, profil
-// d'alice, page du hashtag) et 11 réponses de bob au post n°3 (12 réponses en tout).
-const FILLER_COUNT = 11;
-for (let index = 1; index <= FILLER_COUNT; index++) {
-  await (await social.connect(alice).createPost(`Post de remplissage n°${index} #pagination`)).wait();
-  await (await social.connect(bob).replyToPost(3, `Réponse de remplissage n°${index}`)).wait();
+// --- SOC : achats, mises en avant, dons ---
+const usdcUnits = (amount: string) => ethers.parseUnits(amount, 6);
+const socUnits = (amount: string) => ethers.parseUnits(amount, 18);
+
+// 1000 USDC de test pour chacun ; diane n'achète rien, pour essayer l'achat depuis le front.
+for (const { signer } of users) {
+  await send(usdc.mint(signer.address, usdcUnits("1000")));
 }
-
-await (await social.connect(alice).likePost(12)).wait();
-// Le parent masqué rend sa réponse (id 15) masquée elle aussi.
-await (await social.connect(carol).hidePost(5)).wait();
-
-// Mentions (ids 38 à 40) : @inconnu ne vise aucun compte, il n'émet donc pas d'événement.
-const mentionPosts = [
-  { signer: bob, parentId: null, content: "Salut @alice et @carol, bienvenue sur Social !" },
-  { signer: carol, parentId: 0, content: "@alice bravo pour le lancement #alyra" },
-  { signer: alice, parentId: null, content: "Quelqu'un connaît @inconnu ?" },
+const purchases = [
+  { signer: alice, usdcAmount: usdcUnits("2") },
+  { signer: bob, usdcAmount: usdcUnits("1") },
+  { signer: carol, usdcAmount: usdcUnits("1") },
 ];
-
-for (const { signer, parentId, content } of mentionPosts) {
-  const tx =
-    parentId === null
-      ? await social.connect(signer).createPost(content)
-      : await social.connect(signer).replyToPost(parentId, content);
-  await tx.wait();
+for (const { signer, usdcAmount } of purchases) {
+  await send(usdc.connect(signer).approve(await token.getAddress(), usdcAmount));
+  await send(token.connect(signer).buy(usdcAmount));
 }
 
-console.log(
-  `Seeded ${authors.length} authors, ${posts.length + FILLER_COUNT + mentionPosts.filter((post) => post.parentId === null).length} posts, ${reposts.length} reposts and ${replies.length + FILLER_COUNT + mentionPosts.filter((post) => post.parentId !== null).length} replies`,
-);
+// Deux mises en avant sur trois places : il en reste une à essayer depuis le front.
+const boostPrice = await boosts.boostPrice();
+for (const { signer, id } of [
+  { signer: bob, id: burn },
+  { signer: alice, id: packing },
+]) {
+  await send(token.connect(signer).approve(await boosts.getAddress(), boostPrice));
+  await send(boosts.connect(signer).boost(id));
+}
 
-const parentIds = [...new Set(replies.map((reply) => reply.parentId))];
-const repliesByParent = await Promise.all(parentIds.map((id) => social.getReplies(id, 0, 100)));
-console.log(
-  `Replies: ${parentIds.map((id, index) => `#${id} → [${repliesByParent[index].join(", ")}]`).join(", ")}`,
-);
+const gifts = [
+  { signer: bob, to: alice, amount: socUnits("50") },
+  { signer: carol, to: alice, amount: socUnits("30") },
+  { signer: alice, to: carol, amount: socUnits("40") },
+  { signer: alice, to: diane, amount: socUnits("100") },
+];
+for (const { signer, to, amount } of gifts) {
+  await send(token.connect(signer).approve(await donations.getAddress(), amount));
+  await send(donations.connect(signer).donate(to.address, amount));
+}
 
-const mentionLogs = await Promise.all(
-  authors.map(({ signer }) => social.queryFilter(social.filters.Mentioned(undefined, signer.address))),
-);
-console.log(
-  `Mentions: ${authors.map(({ pseudo }, index) => `@${pseudo} → [${mentionLogs[index].map((log) => log.args.postId).join(", ")}]`).join(", ")}`,
-);
+// --- Messagerie chiffrée ---
+// Copie exacte de KEY_DERIVATION_MESSAGE (front/src/lib/messagingRules.ts) : à garder identique,
+// sinon les clés calculées ici ne seront pas celles du front.
+const KEY_DERIVATION_MESSAGE = [
+  "Social : déverrouiller ma messagerie privée (v1)",
+  "",
+  "Cette signature génère tes clés de chiffrement.",
+  "Ne la signe que sur Social : elle donne accès à tes messages.",
+].join("\n");
+
+// Les clés viennent de la signature de KEY_DERIVATION_MESSAGE, comme dans le front : une
+// signature Ethereum est déterministe, donc le même compte importé dans MetaMask retrouve les
+// mêmes clés et peut lire la conversation. diane ne publie pas de clé (cas « pas de clé »).
+await sodium.ready;
+
+async function messagingKeys(signer: Signer) {
+  const signature = await signer.signMessage(KEY_DERIVATION_MESSAGE);
+  const seed = sodium.crypto_generichash(32, ethers.getBytes(signature), null);
+  return sodium.crypto_box_seed_keypair(seed);
+}
+
+const keys = new Map<Signer, Awaited<ReturnType<typeof messagingKeys>>>();
+for (const signer of [alice, bob, carol]) {
+  const pair = await messagingKeys(signer);
+  keys.set(signer, pair);
+  await send(dm.connect(signer).setPubKey(ethers.hexlify(pair.publicKey)));
+}
+
+// Même format que le front : le nonce suivi du message chiffré par crypto_box.
+async function sendMessage(from: Signer, to: Signer, text: string) {
+  const nonce = sodium.randombytes_buf(sodium.crypto_box_NONCEBYTES);
+  const ciphertext = sodium.crypto_box_easy(text, nonce, keys.get(to)!.publicKey, keys.get(from)!.privateKey);
+  await send(dm.connect(from).send(await to.getAddress(), ethers.concat([nonce, ciphertext])));
+}
+
+const conversation = [
+  { from: alice, to: bob, text: "Salut Bob, tu as vu la réponse de Carol sur ton APY ? 😄" },
+  { from: bob, to: alice, text: "Oui… et mon memecoin a été masqué. Paix à son âme." },
+  { from: alice, to: bob, text: "Tu veux que je relise ton contrat avant le meetup ?" },
+  { from: bob, to: alice, text: "Avec plaisir ! Je te l'envoie ce soir." },
+  { from: alice, to: bob, text: "Ok. Et cette fois : des tests 😉" },
+  { from: bob, to: alice, text: "Promis. Couverture à 100 %, comme toi." },
+  { from: carol, to: alice, text: "Pour info, j'ai masqué le post $BOBHAT. Rien de grave, mais on évite les arnaques." },
+];
+for (const { from, to, text } of conversation) {
+  await sendMessage(from, to, text);
+}
+
+// --- Résumé ---
+const nbPosts = (await social.queryFilter(social.filters.PostCreated())).length;
+console.log(`Seeded ${users.length} users and ${nbPosts} posts (replies included), owner ${owner.address}`);
 
 const hashtags = await social.getHashtags(0, 100);
 const hashtagCounts = await Promise.all(hashtags.map((name) => social.getHashtagPostsCount(name)));
-console.log(
-  `Hashtags: ${hashtags.map((name, index) => `#${name} (${hashtagCounts[index]} posts)`).join(", ")}`,
-);
+console.log(`Hashtags: ${hashtags.map((name, index) => `#${name} (${hashtagCounts[index]})`).join(", ")}`);
 
-// Abonnements, seulement si la chaîne a été déployée avec ignition/modules/Local.ts. Bob ne suit
-// personne : son onglet Abonnements montre le message d'accueil.
-const followsAddress = addresses["LocalModule#Follows"];
-
-if (!followsAddress) {
-  console.log("Follows not deployed (deploy ignition/modules/Local.ts): follows seeding skipped");
-} else {
-  const follows = await ethers.getContractAt("Follows", followsAddress);
-  const followPairs = [
-    { signer: alice, followed: bob },
-    { signer: carol, followed: alice },
-    { signer: carol, followed: bob },
-  ];
-  for (const { signer, followed } of followPairs) {
-    await (await follows.connect(signer).follow(followed.address)).wait();
-  }
-  const counts = await Promise.all(
-    authors.map(({ signer }) =>
-      Promise.all([follows.followersCount(signer.address), follows.followingCount(signer.address)]),
-    ),
-  );
+for (const { signer, pseudo } of users) {
+  const mentions = await social.queryFilter(social.filters.Mentioned(undefined, signer.address));
+  const [followers, following] = await Promise.all([
+    follows.followersCount(signer.address),
+    follows.followingCount(signer.address),
+  ]);
+  const soc = ethers.formatUnits(await token.balanceOf(signer.address), 18);
+  const photo = AVATAR_CIDS[pseudo] ? "photo" : "no photo";
   console.log(
-    `Follows: ${authors.map(({ pseudo }, index) => `@${pseudo} ${counts[index][0]} followers / ${counts[index][1]} following`).join(", ")}`,
+    `@${pseudo.padEnd(5)} ${mentions.length} mentions, ${followers} followers / ${following} following, ${soc} SOC, ${photo}`,
   );
 }
 
-// SOC, mises en avant et dons, seulement si la chaîne a été déployée avec ignition/modules/Local.ts.
-const usdcAddress = addresses["LocalModule#MockUSDC"];
-const tokenAddress = addresses["LocalModule#SocialToken"];
-const boostsAddress = addresses["LocalModule#Boosts"];
-const donationsAddress = addresses["LocalModule#Donations"];
-
-if (!usdcAddress || !tokenAddress || !boostsAddress || !donationsAddress) {
-  console.log("SOC contracts not deployed (deploy ignition/modules/Local.ts): SOC seeding skipped");
-} else {
-  const usdc = await ethers.getContractAt("MockUSDC", usdcAddress);
-  const token = await ethers.getContractAt("SocialToken", tokenAddress);
-  const boosts = await ethers.getContractAt("Boosts", boostsAddress);
-  const donations = await ethers.getContractAt("Donations", donationsAddress);
-  const usdcUnits = (amount: string) => ethers.parseUnits(amount, 6);
-
-  // De l'USDC de test pour tout le monde ; carol garde le sien pour essayer d'acheter des SOC depuis le front.
-  for (const { signer } of authors) {
-    await (await usdc.mint(signer.address, usdcUnits("1000"))).wait();
-  }
-
-  const purchases = [
-    { signer: alice, usdcAmount: usdcUnits("10") },
-    { signer: bob, usdcAmount: usdcUnits("5") },
-  ];
-  for (const { signer, usdcAmount } of purchases) {
-    await (await usdc.connect(signer).approve(tokenAddress, usdcAmount)).wait();
-    await (await token.connect(signer).buy(usdcAmount)).wait();
-  }
-
-  // Bob met en avant le premier tweet d'alice : 100 SOC brûlés, 0,10 USDC d'excédent.
-  const boostPrice = await boosts.boostPrice();
-  await (await token.connect(bob).approve(boostsAddress, boostPrice)).wait();
-  await (await boosts.connect(bob).boost(0)).wait();
-
-  // Alice donne 100 SOC à carol : 5 brûlés (0,005 USDC d'excédent), carol en reçoit 95.
-  const donation = ethers.parseUnits("100", 18);
-  await (await token.connect(alice).approve(donationsAddress, donation)).wait();
-  await (await donations.connect(alice).donate(carol.address, donation)).wait();
-
-  const soc = (amount: bigint) => ethers.formatUnits(amount, 18);
-  const usdcText = (amount: bigint) => ethers.formatUnits(amount, 6);
-  for (const { signer, pseudo } of authors) {
-    console.log(
-      `${pseudo.padEnd(6)} ${usdcText(await usdc.balanceOf(signer.address))} USDC, ${soc(await token.balanceOf(signer.address))} SOC`,
-    );
-  }
-  console.log(
-    `Treasury: reserve ${usdcText(await token.reserve())} USDC, surplus ${usdcText(await token.surplus())} USDC`,
-  );
-  const active = await boosts.getActiveBoosts();
-  console.log(`Boosted tweets: ${active.map((entry) => `#${entry.postId}`).join(", ")}`);
-  console.log(`Donations: alice → carol ${soc(await donations.donated(alice.address, carol.address))} SOC (fee ${Number(await donations.donationFeeBps()) / 100} % burned)`);
-}
+const active = await boosts.getActiveBoosts();
+console.log(`Boosted posts: ${active.map((entry) => `#${entry.postId}`).join(", ")}; hidden: #${memecoin}`);
+console.log(`Encrypted messages: ${conversation.length} (alice ↔ bob, carol → alice); diane has no messaging key`);
