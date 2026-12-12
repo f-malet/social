@@ -4,7 +4,7 @@
 
 Réseau social type Twitter on-chain : contrats Solidity (Hardhat 3) dans `back/`, front Next.js (wagmi + Reown AppKit) dans `front/`.
 
-**Démo en ligne** : https://social-rho-rose.vercel.app (Base Sepolia, contrats listés dans [deploiement.md](deploiement.md#déploiement-base-sepolia-2026-12-08)).
+**Démo en ligne** : https://social-rho-rose.vercel.app (Base Sepolia, contrats listés dans [deployments.ts](front/src/config/deployments.ts)).
 
 Six contrats :
 
@@ -262,7 +262,7 @@ npx hardhat ignition deploy ignition/modules/Deploy.ts --network baseSepolia --p
   NEXT_PUBLIC_LOGS_BLOCK_RANGE=1000000
   ```
 
-  Le front lit les événements par tranches de `NEXT_PUBLIC_LOGS_BLOCK_RANGE` blocs, et la plupart des RPC gratuits refusent les grandes tranches (Alchemy gratuit : 10 blocs, dRPC : 100) ou limitent le débit (Tenderly public). Le site en ligne utilise Alchemy Pay As You Go, avec une clé restreinte au domaine du site et une limite de dépense de 5 $ par mois. Le choix du RPC, les mesures et la commande `curl` pour tester un fournisseur sont dans [deploiement.md](deploiement.md#lecture-des-événements--le-choix-du-rpc). Si une tranche est refusée, le site affiche un message qui nomme la plage et la variable à réduire.
+  Le front lit les événements par tranches de `NEXT_PUBLIC_LOGS_BLOCK_RANGE` blocs, et la plupart des RPC gratuits refusent les grandes tranches (Alchemy gratuit : 10 blocs, dRPC : 100) ou limitent le débit (Tenderly public). Le site en ligne utilise Alchemy Pay As You Go, avec une clé restreinte au domaine du site et une limite de dépense de 5 $ par mois. Si une tranche est refusée, le site affiche un message qui nomme la plage et la variable à réduire.
 
 ## Design et thème
 
