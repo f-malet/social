@@ -2,7 +2,7 @@
 
 Front Next.js de Social (App Router, wagmi + viem, Reown AppKit, TanStack Query, Tailwind).
 
-Installation, configuration de `.env.local` et lancement : voir le [README à la racine du projet](../README.md). Le détail des écrans est dans [`specs.md`](../specs.md).
+Installation, configuration de `.env.local` et lancement : voir le [README à la racine du projet](../README.md).
 
 Commandes utiles depuis ce dossier :
 

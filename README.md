@@ -290,7 +290,6 @@ Un post peut contenir jusqu'à 5 hashtags (`#web3`, lettres sans accent, chiffre
 
 - C'est le contrat `Social` qui les extrait du texte dans `createPost` et les range dans un index on-chain : `nom → [(id du post, date)]`. Pas d'événement à parcourir : la page d'un hashtag lit directement ses derniers ids.
 - Dans le front, les hashtags sont cliquables et mènent à `/tag/<nom>`. La page **Tendances** (`/trends`) affiche les 5 hashtags les plus utilisés sur les 7 derniers jours.
-- Les règles et le coût en gas sont détaillés dans [specs.md](specs.md).
 
 ## Réponses
 

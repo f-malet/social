@@ -2,7 +2,7 @@
 
 Contrats Solidity (Hardhat 3) de Social : `Social.sol`, `DM.sol`, `SocialToken.sol`, `Boosts.sol` et `Donations.sol` dans `contracts/`, plus `contracts/mocks/MockUSDC.sol` pour les tests et la chaîne locale.
 
-Installation, déploiement local et tests : voir le [README à la racine du projet](../README.md). Le détail du comportement des contrats est dans [`specs.md`](../specs.md).
+Installation, déploiement local et tests : voir le [README à la racine du projet](../README.md).
 
 Commandes utiles depuis ce dossier :
 
