@@ -6,6 +6,11 @@ Un réseau social de messages courts dont la blockchain est la seule source de v
 
 **Démo en ligne** : https://social-rho-rose.vercel.app (testnet Base Sepolia)
 
+**Documentation détaillée** :
+
+- [README back](back/README.md) : contrats, tests et déploiement
+- [README front](front/README.md) : pages, configuration et thème
+
 ## Sommaire
 
 - [Fonctionnalités](#fonctionnalités)
@@ -51,10 +56,10 @@ flowchart TD
   RPC --> Contracts
 ```
 
-| Dossier | Contenu | Technologies |
-| --- | --- | --- |
-| [`back/`](back/README.md) | Contrats, tests, scripts de déploiement | Solidity 0.8.34, Hardhat 3, Ignition, OpenZeppelin |
-| [`front/`](front/README.md) | Application web | Next.js 16, React 19, TypeScript, wagmi, viem, Reown AppKit, Tailwind |
+| Dossier | Contenu | Technologies | Documentation |
+| --- | --- | --- | --- |
+| `back/` | Contrats, tests, scripts de déploiement | Solidity 0.8.34, Hardhat 3, Ignition, OpenZeppelin | [README back](back/README.md) |
+| `front/` | Application web | Next.js 16, React 19, TypeScript, wagmi, viem, Reown AppKit, Tailwind | [README front](front/README.md) |
 
 **Principaux choix de conception**
 
@@ -147,8 +152,8 @@ Les contrats sont écrits en TDD : 289 tests, 100 % de couverture (lignes et ins
 
 ## Déploiement
 
-- **Contrats** : à la main avec Hardhat Ignition, en une commande. La procédure est dans [`back/README.md`](back/README.md#déployer-sur-base-sepolia).
-- **Front** : Vercel le met en ligne à chaque push sur `main`. Les variables d'environnement sont décrites dans [`front/README.md`](front/README.md#configuration).
+- **Contrats** : à la main avec Hardhat Ignition, en une commande. La procédure est dans le [README back](back/README.md#déployer-sur-base-sepolia).
+- **Front** : Vercel le met en ligne à chaque push sur `main`. Les variables d'environnement sont décrites dans le [README front](front/README.md#configuration).
 
 ## Limites connues
 
